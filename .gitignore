@@ -1,0 +1,18 @@
+# Binaries & build outputs
+/dist/
+*.exe
+*.dll
+*.so
+*.dylib
+gui/rsrc_*.syso
+
+# Frontend build & dependencies
+gui/frontend/node_modules/
+gui/frontend/dist/
+gui/frontend/*.tsbuildinfo
+
+# Logs & local runtime state
+*.log
+*.tmp
+gpix-state/
+.env
