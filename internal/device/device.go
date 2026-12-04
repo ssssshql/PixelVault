@@ -7,6 +7,8 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 )
 
@@ -51,10 +53,28 @@ func AuthUserAgent() string {
 	return fmt.Sprintf("GoogleAuth/1.4 (%s %s); gzip", Model, Build)
 }
 
-// NewAndroidID mints the 64-bit hex device identifier a fresh Photos login
-// needs. Google ties the master token to it, so it must be persisted with the
-// token and reused for every later bearer refresh.
+// NewAndroidID returns a stable 64-bit hex device identifier for this machine.
+// On first login it generates a random ID via crypto/rand and persists it under
+// the user config directory so re-logins on the same PC reuse the same device
+// instead of creating duplicate Pixel XL entries in the Google account.
 func NewAndroidID() (string, error) {
+	if cfgDir, err := os.UserConfigDir(); err == nil {
+		idFile := filepath.Join(cfgDir, "PixelVault", "device_id")
+		if raw, rerr := os.ReadFile(idFile); rerr == nil {
+			if id := strings.TrimSpace(string(raw)); ValidAndroidID(id) {
+				return id, nil
+			}
+		}
+		var b [8]byte
+		if _, rerr := rand.Read(b[:]); rerr != nil {
+			return "", fmt.Errorf("device: generate android id: %w", rerr)
+		}
+		id := hex.EncodeToString(b[:])
+		if merr := os.MkdirAll(filepath.Dir(idFile), 0o700); merr == nil {
+			_ = os.WriteFile(idFile, []byte(id+"\n"), 0o600)
+		}
+		return id, nil
+	}
 	var b [8]byte
 	if _, err := rand.Read(b[:]); err != nil {
 		return "", fmt.Errorf("device: generate android id: %w", err)
