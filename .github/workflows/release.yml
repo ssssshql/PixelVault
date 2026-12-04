@@ -28,9 +28,6 @@ jobs:
           cache: "npm"
           cache-dependency-path: gui/frontend/package-lock.json
 
-      - name: Run Go tests
-        run: go test ./...
-
       - name: Build frontend
         working-directory: gui/frontend
         run: |
@@ -41,6 +38,9 @@ jobs:
         run: |
           go install github.com/tc-hib/go-winres@latest
           go-winres make --in gui/winres/winres.json --out gui/rsrc
+
+      - name: Run Go tests
+        run: go test ./...
 
       - name: Build PixelVault.exe
         shell: pwsh
