@@ -115,15 +115,28 @@ func (s *Service) ApplyUpdate(ctx context.Context, downloadURL string) error {
 		return err
 	}
 
-	req, err := http.NewRequestWithContext(ctx, "GET", downloadURL, nil)
-	if err != nil {
-		return err
-	}
-	req.Header.Set("User-Agent", "PixelVault-Updater")
-
-	resp, err := s.client.DoRaw(req)
-	if err != nil {
-		return fmt.Errorf("下载更新失败: %w", err)
+	var resp *http.Response
+	curURL := downloadURL
+	for hop := 0; hop < 6; hop++ {
+		req, rerr := http.NewRequestWithContext(ctx, "GET", curURL, nil)
+		if rerr != nil {
+			return rerr
+		}
+		req.Header.Set("User-Agent", "PixelVault-Updater")
+		resp, err = s.client.DoRaw(req)
+		if err != nil {
+			return fmt.Errorf("下载更新失败: %w", err)
+		}
+		if resp.StatusCode >= 300 && resp.StatusCode < 400 {
+			loc := resp.Header.Get("Location")
+			resp.Body.Close()
+			if loc == "" {
+				return fmt.Errorf("下载更新失败: HTTP %d 缺少 Location", resp.StatusCode)
+			}
+			curURL = loc
+			continue
+		}
+		break
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
