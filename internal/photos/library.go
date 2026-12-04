@@ -48,12 +48,29 @@ func carrierMime(path string, size int64) (mime, suffix string, err error) {
 		return "image/bmp", ".bmp", nil
 	}
 	if string(head[4:8]) == "ftyp" {
+		ext := strings.ToLower(filepath.Ext(path))
+		switch ext {
+		case ".heic", ".heif", ".avif":
+			return "image/" + strings.TrimPrefix(ext, "."), ext, nil
+		}
 		return "video/mp4", ".mp4", nil
 	}
-	if size > 0 && (strings.EqualFold(filepath.Ext(path), ".bmp") || strings.EqualFold(filepath.Ext(path), ".mp4")) {
-		// Mixed signals: name says carrier, header says otherwise. Trust the name
-		// so the caller learns rather than uploading an unidentified blob.
-		return "", "", fmt.Errorf("photos: %q does not look like a %s carrier", filepath.Base(path), strings.TrimPrefix(strings.ToLower(filepath.Ext(path)), "."))
+	ext := strings.ToLower(filepath.Ext(path))
+	switch ext {
+	case ".jpg", ".jpeg":
+		return "image/jpeg", ext, nil
+	case ".png":
+		return "image/png", ".png", nil
+	case ".webp":
+		return "image/webp", ".webp", nil
+	case ".gif":
+		return "image/gif", ".gif", nil
+	case ".tif", ".tiff":
+		return "image/tiff", ext, nil
+	case ".dng":
+		return "image/x-adobe-dng", ".dng", nil
+	case ".bmp", ".mp4":
+		return "", "", fmt.Errorf("photos: %q does not look like a %s carrier", filepath.Base(path), strings.TrimPrefix(ext, "."))
 	}
 	return "image/bmp", ".bmp", nil
 }

@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Hls from "hls.js";
 import {
+  cloudHlsUrl,
   cloudMediaUrl,
   cloudVideoUrl,
   errText,
@@ -572,17 +574,44 @@ export default function App() {
   const activeLightbox = lightboxIdx !== null ? visibleItems[lightboxIdx] : null;
   const activeCloudLightbox = cloudLightboxIdx !== null ? cloudPagedItems[cloudLightboxIdx] : null;
 
-  // Abort in-flight video Range streams immediately when closing or switching items.
+  // Mount HLS adaptive stream for cloud videos and abort all downloads on close/switch.
   useEffect(() => {
     const el = cloudVideoRef.current;
+    if (!el || !activeCloudLightbox?.isVideo) return;
+
+    let hls: Hls | null = null;
+    if (Hls.isSupported()) {
+      hls = new Hls({
+        maxBufferLength: 15,
+        maxMaxBufferLength: 30,
+      });
+      hls.loadSource(cloudHlsUrl(activeCloudLightbox.mediaKey));
+      hls.attachMedia(el);
+      hls.on(Hls.Events.MANIFEST_PARSED, () => {
+        void el.play().catch(() => {});
+      });
+      hls.on(Hls.Events.ERROR, (_evt, data) => {
+        if (data.fatal) {
+          hls?.destroy();
+          hls = null;
+          el.src = cloudVideoUrl(activeCloudLightbox.mediaKey, activeCloudLightbox.sizeBytes);
+          void el.play().catch(() => {});
+        }
+      });
+    } else {
+      el.src = cloudVideoUrl(activeCloudLightbox.mediaKey, activeCloudLightbox.sizeBytes);
+    }
+
     return () => {
-      if (el) {
-        el.pause();
-        el.removeAttribute("src");
-        el.load();
+      if (hls) {
+        hls.destroy();
+        hls = null;
       }
+      el.pause();
+      el.removeAttribute("src");
+      el.load();
     };
-  }, [activeCloudLightbox?.mediaKey]);
+  }, [activeCloudLightbox?.mediaKey, activeCloudLightbox?.isVideo, activeCloudLightbox?.sizeBytes]);
 
   return (
     <div className="shell">
@@ -1566,11 +1595,10 @@ export default function App() {
               <video
                 ref={cloudVideoRef}
                 key={activeCloudLightbox.mediaKey}
-                src={cloudVideoUrl(activeCloudLightbox.mediaKey, activeCloudLightbox.sizeBytes)}
                 poster={cloudMediaUrl(activeCloudLightbox.mediaKey, "thumbs")}
                 controls
                 autoPlay
-                preload="metadata"
+                playsInline
               />
             ) : (
               <img

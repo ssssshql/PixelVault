@@ -476,6 +476,20 @@ func mediaHandler(a *App) http.Handler {
 			}
 			sz, _ := strconv.ParseInt(r.URL.Query().Get("size"), 10, 64)
 			a.svc.StreamCloudVideo(w, r, key, sz)
+		case "/cloud-hls":
+			key := r.URL.Query().Get("key")
+			if key == "" {
+				http.Error(w, "missing key", http.StatusBadRequest)
+				return
+			}
+			a.svc.ServeCloudHLS(w, r, key)
+		case "/cloud-hls-proxy":
+			u := r.URL.Query().Get("u")
+			if u == "" {
+				http.Error(w, "missing u", http.StatusBadRequest)
+				return
+			}
+			a.svc.ServeCloudHLSProxy(w, r, u)
 		default:
 			http.NotFound(w, r)
 		}

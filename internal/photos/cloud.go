@@ -187,6 +187,19 @@ func parseCloudMediaItem(b []byte) (CloudMediaItem, bool) {
 	if err != nil || key == "" {
 		return CloudMediaItem{}, false
 	}
+	// Filter out non-canonical copies (d2.5 entry with field 1 == 27) so
+	// album-filed items do not appear duplicated alongside the main library item.
+	if d2, _ := wire.At(b, 2); len(d2) > 0 {
+		if fs, ferr := wire.Fields(d2); ferr == nil {
+			for _, f := range fs {
+				if f.Num == 5 && f.Type == protowire.BytesType {
+					if propType, ok := varintAt(f.Bytes, 1); ok && propType == 27 {
+						return CloudMediaItem{}, false
+					}
+				}
+			}
+		}
+	}
 	item := CloudMediaItem{MediaKey: key}
 	if dk, _ := wire.TextAt(b, 2, 21, 1); dk != "" {
 		item.DedupKey = dk
@@ -355,4 +368,50 @@ func (c *Client) FetchOriginalBytes(ctx context.Context, contentURL string) ([]b
 // transport and proxy settings. The caller is responsible for closing Body.
 func (c *Client) DoRaw(req *http.Request) (*http.Response, error) {
 	return c.http.Do(req)
+}
+
+// FetchStreamManifest requests an adaptive HLS (#EXTM3U) playlist for mediaKey.
+func (c *Client) FetchStreamManifest(ctx context.Context, sess *Session, mediaKey string) (string, error) {
+	if mediaKey == "" {
+		return "", fmt.Errorf("photos: empty media key")
+	}
+	u := fmt.Sprintf("https://lh3.googleusercontent.com/p/%s%%3Dmm%%2Chls-vm", mediaKey)
+	doReq := func(tok string) (*http.Response, error) {
+		req, err := http.NewRequestWithContext(ctx, "POST", u, nil)
+		if err != nil {
+			return nil, err
+		}
+		req.Header.Set("Authorization", "Bearer "+tok)
+		req.Header.Set("User-Agent", device.UserAgent())
+		return c.http.Do(req)
+	}
+	tok, err := sess.Token(ctx, c)
+	if err != nil {
+		return "", err
+	}
+	resp, err := doReq(tok)
+	if err != nil {
+		return "", err
+	}
+	if resp.StatusCode == http.StatusUnauthorized {
+		resp.Body.Close()
+		sess.Invalidate(tok)
+		tok, err = sess.Token(ctx, c)
+		if err != nil {
+			return "", err
+		}
+		resp, err = doReq(tok)
+		if err != nil {
+			return "", err
+		}
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return "", &Error{Op: "stream-manifest", Status: resp.StatusCode}
+	}
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
+	if err != nil {
+		return "", err
+	}
+	return string(raw), nil
 }

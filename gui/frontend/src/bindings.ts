@@ -215,6 +215,10 @@ export function cloudVideoUrl(key: string, sizeBytes = 0): string {
   return `/cloud-video?key=${encodeURIComponent(key)}&size=${sizeBytes}`;
 }
 
+export function cloudHlsUrl(key: string): string {
+  return `/cloud-hls?key=${encodeURIComponent(key)}`;
+}
+
 export function errText(e: unknown): string {
   if (!e) return "未知错误";
   if (typeof e === "string") return e;

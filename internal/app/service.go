@@ -9,8 +9,10 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"sync"
@@ -926,12 +928,20 @@ func buildCloudView(cache *store.CloudLibraryCache) CloudLibraryView {
 	})
 
 	items := make([]photos.CloudMediaItem, 0, len(cache.Items))
+	seenSig := make(map[string]bool, len(cache.Items))
 	for _, it := range cache.Items {
 		if it.TrashTimestamp > 0 {
 			continue
 		}
 		if photos.IsVideoFilename(it.Filename) {
 			it.IsVideo = true
+		}
+		if it.UTCTimestamp > 0 && it.SizeBytes > 0 {
+			sig := fmt.Sprintf("%s|%d|%d", it.Filename, it.SizeBytes, it.UTCTimestamp)
+			if seenSig[sig] {
+				continue
+			}
+			seenSig[sig] = true
 		}
 		items = append(items, it)
 	}
@@ -1059,7 +1069,24 @@ func (s *Service) CloudMediaFile(ctx context.Context, mediaKey, kind string) (st
 		}
 		data, err = s.client.FetchThumbnail(ctx, sess, mediaKey, w, h, crop)
 		if err != nil {
-			return "", err
+			// Fallback to original content if Google's thumbnailer fails (e.g. .jpg.bmp uploads).
+			var sz int64 = 100 << 20
+			if cache, cerr := s.store.LoadCloudLibrary(); cerr == nil {
+				if it, ok := cache.Items[mediaKey]; ok && it.SizeBytes > 0 && it.SizeBytes < 25<<20 {
+					sz = it.SizeBytes
+				} else if ok && it.IsVideo {
+					return "", err
+				}
+			}
+			if dlURL, derr := s.client.DownloadURL(ctx, sess, mediaKey, sz); derr == nil {
+				if origData, oerr := s.client.FetchOriginalBytes(ctx, dlURL); oerr == nil && len(origData) > 0 {
+					data = origData
+					err = nil
+				}
+			}
+			if err != nil {
+				return "", err
+			}
 		}
 	}
 	tmp := path + ".tmp"
@@ -1260,6 +1287,87 @@ func (s *Service) StreamCloudVideo(w http.ResponseWriter, r *http.Request, media
 	}
 	if w.Header().Get("Content-Type") == "" {
 		w.Header().Set("Content-Type", "video/mp4")
+	}
+	w.WriteHeader(resp.StatusCode)
+	_, _ = io.Copy(w, resp.Body)
+}
+
+var hlsURLRe = regexp.MustCompile(`https://[^\s"']+`)
+
+func rewriteHLSPlaylist(manifest string) string {
+	return hlsURLRe.ReplaceAllStringFunc(manifest, func(raw string) string {
+		return "/cloud-hls-proxy?u=" + url.QueryEscape(raw)
+	})
+}
+
+func allowedHLSURL(raw string) bool {
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme != "https" || u.Hostname() == "" {
+		return false
+	}
+	h := strings.ToLower(u.Hostname())
+	return strings.HasSuffix(h, ".googlevideo.com") ||
+		strings.HasSuffix(h, ".googleusercontent.com") ||
+		strings.HasSuffix(h, ".ggpht.com")
+}
+
+// ServeCloudHLS returns a rewritten HLS master playlist whose segment and variant
+// URLs route through /cloud-hls-proxy so playback uses the app's configured proxy.
+func (s *Service) ServeCloudHLS(w http.ResponseWriter, r *http.Request, mediaKey string) {
+	sess, err := s.ensureSession(r.Context())
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusUnauthorized)
+		return
+	}
+	manifest, err := s.client.FetchStreamManifest(r.Context(), sess, mediaKey)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadGateway)
+		return
+	}
+	w.Header().Set("Content-Type", "application/vnd.apple.mpegurl")
+	w.Header().Set("Cache-Control", "no-store")
+	_, _ = io.WriteString(w, rewriteHLSPlaylist(manifest))
+}
+
+// ServeCloudHLSProxy proxies HLS sub-playlists and media segments through the
+// configured client transport.
+func (s *Service) ServeCloudHLSProxy(w http.ResponseWriter, r *http.Request, target string) {
+	if !allowedHLSURL(target) {
+		http.Error(w, "forbidden host", http.StatusForbidden)
+		return
+	}
+	req, err := http.NewRequestWithContext(r.Context(), "GET", target, nil)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	if rng := r.Header.Get("Range"); rng != "" {
+		req.Header.Set("Range", rng)
+	}
+	resp, err := s.client.DoRaw(req)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadGateway)
+		return
+	}
+	defer resp.Body.Close()
+
+	ct := strings.ToLower(resp.Header.Get("Content-Type"))
+	if strings.Contains(ct, "mpegurl") || strings.Contains(target, "hls_playlist") {
+		raw, rerr := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
+		if rerr != nil {
+			http.Error(w, rerr.Error(), http.StatusBadGateway)
+			return
+		}
+		w.Header().Set("Content-Type", "application/vnd.apple.mpegurl")
+		w.Header().Set("Cache-Control", "no-store")
+		w.WriteHeader(resp.StatusCode)
+		_, _ = io.WriteString(w, rewriteHLSPlaylist(string(raw)))
+		return
+	}
+	for _, h := range []string{"Content-Type", "Content-Length", "Content-Range", "Accept-Ranges"} {
+		if v := resp.Header.Get(h); v != "" {
+			w.Header().Set(h, v)
+		}
 	}
 	w.WriteHeader(resp.StatusCode)
 	_, _ = io.Copy(w, resp.Body)
