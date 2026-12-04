@@ -104,6 +104,7 @@ export default function App() {
   const [cloudBusy, setCloudBusy] = useState(false);
 
   const [compact, setCompact] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
   const [autoStart, setAutoStart] = useState(false);
   const [proxyInput, setProxyInput] = useState("");
   const [cacheStats, setCacheStats] = useState<CacheStats>({ files: 0, bytes: 0 });
@@ -623,26 +624,44 @@ export default function App() {
 
   return (
     <div className="shell">
-      {/* Top App Bar */}
+      {/* Compact Desktop Titlebar */}
       <header className="topbar">
         <div className="topbar-left">
           <div className="brand">
-            <IconGpixLogo size={28} />
+            <IconGpixLogo size={20} />
             <span>PixelVault</span>
           </div>
+
           {!compact && (
-            <div
-              className={`sync-pill ${
-                autoState.running ? "syncing" : config.autoSync ? "active" : ""
-              }`}
-            >
-              <span className={`dot ${autoState.running ? "pulse" : ""}`} />
-              {autoState.running
-                ? `正在同步${autoState.currentFolder ? ` · ${autoState.currentFolder}` : "…"}`
-                : config.autoSync
-                  ? `自动同步 · 每 ${config.intervalSec} 秒`
-                  : "自动同步已暂停"}
-            </div>
+            <>
+              {page === "albums" && (
+                <button
+                  className="win-btn"
+                  onClick={() => setSidebarOpen((v) => !v)}
+                  title={sidebarOpen ? "收起相册列表" : "展开相册列表"}
+                  style={{ "--wails-draggable": "no-drag" } as React.CSSProperties}
+                >
+                  <IconCompact size={15} />
+                </button>
+              )}
+              <nav className="top-nav" aria-label="主导航">
+                <button
+                  className={`top-nav-btn ${page === "albums" ? "active" : ""}`}
+                  onClick={() => setPage("albums")}
+                >
+                  <IconPhoto size={14} /> 相册
+                </button>
+                <button
+                  className={`top-nav-btn ${page === "sync" ? "active" : ""}`}
+                  onClick={() => setPage("sync")}
+                >
+                  <IconSync size={14} /> 同步与设置
+                  {totals.pending > 0 && (
+                    <span className="nav-badge">{totals.pending > 99 ? "99+" : totals.pending}</span>
+                  )}
+                </button>
+              </nav>
+            </>
           )}
         </div>
 
@@ -660,10 +679,8 @@ export default function App() {
                   emailInitial
                 )}
               </span>
-              {!compact && <span>{signedIn ? status?.email : "未登录 · 点击登录"}</span>}
-              {signedIn && (
-                <span className={`status-dot ${status?.bearerOK ? "ok" : "bad"}`} />
-              )}
+              {!compact && <span>{signedIn ? status?.email : "未登录"}</span>}
+              {signedIn && <span className={`status-dot ${status?.bearerOK ? "ok" : "bad"}`} />}
             </button>
 
             {menuOpen && signedIn && (
@@ -683,7 +700,7 @@ export default function App() {
                     setLoginOpen(true);
                   }}
                 >
-                  <IconKey size={16} /> 重新登录 / 更换账号
+                  <IconKey size={15} /> 重新登录 / 更换账号
                 </button>
                 <button
                   className="menu-btn"
@@ -692,10 +709,10 @@ export default function App() {
                     go()?.OpenStateDir();
                   }}
                 >
-                  <IconExternal size={16} /> 打开配置与账本目录
+                  <IconExternal size={15} /> 打开配置与账本目录
                 </button>
                 <button className="menu-btn danger" onClick={doLogout}>
-                  <IconLogout size={16} /> 退出登录
+                  <IconLogout size={15} /> 退出登录
                 </button>
                 <button
                   className="menu-btn danger"
@@ -704,7 +721,7 @@ export default function App() {
                     void go()?.QuitApp();
                   }}
                 >
-                  <IconClose size={16} /> 彻底退出软件
+                  <IconClose size={15} /> 彻底退出软件
                 </button>
               </div>
             )}
@@ -716,14 +733,14 @@ export default function App() {
             title={compact ? "恢复完整窗口" : "小巧模式"}
             style={compact ? { color: "var(--md-primary)", background: "var(--md-primary-container)" } : undefined}
           >
-            <IconCompact size={16} />
+            <IconCompact size={15} />
           </button>
           <button className="win-btn" onClick={() => window.runtime?.WindowMinimise?.()} title="最小化">
-            <IconMinimize size={16} />
+            <IconMinimize size={15} />
           </button>
           {!compact && (
             <button className="win-btn" onClick={() => window.runtime?.WindowToggleMaximise?.()} title="最大化">
-              <IconMaximize size={16} />
+              <IconMaximize size={15} />
             </button>
           )}
           <button
@@ -731,51 +748,226 @@ export default function App() {
             onClick={() => window.runtime?.Quit?.()}
             title={config.disableTray ? "关闭" : "隐藏到系统托盘"}
           >
-            <IconClose size={16} />
+            <IconClose size={15} />
           </button>
         </div>
       </header>
 
-      {/* Main Workspace: M3 Navigation Rail + Rounded Content Canvas */}
-      <div className="workspace" style={compact ? { padding: "0 8px 8px" } : undefined}>
-        {!compact && (
-          <aside className="rail" aria-label="主导航">
-          <div className="rail-items">
-            <button
-              className={`rail-item ${page === "albums" ? "active" : ""}`}
-              onClick={() => setPage("albums")}
-            >
-              <span className="rail-pill">
-                <IconPhoto size={20} />
-              </span>
-              <span>相册</span>
-            </button>
-
-            <button
-              className={`rail-item ${page === "sync" ? "active" : ""}`}
-              onClick={() => setPage("sync")}
-            >
-              <span className="rail-pill">
-                <IconSync size={20} />
-                {totals.pending > 0 && (
-                  <span className="rail-badge">{totals.pending > 99 ? "99+" : totals.pending}</span>
+      {/* Split Workspace: Left Tree Sidebar Card + Right Content Card */}
+      <div className="workspace">
+        {!compact && page === "albums" && sidebarOpen && (
+          <aside className="sidebar-card" aria-label="相册目录">
+            <div className="sidebar-head">
+              <div className="source-tabs" role="group" aria-label="相册来源">
+                <button
+                  className={`source-tab ${albumSource === "local" ? "active" : ""}`}
+                  onClick={() => setAlbumSource("local")}
+                >
+                  本地
+                </button>
+                <button
+                  className={`source-tab ${albumSource === "cloud" ? "active" : ""}`}
+                  onClick={() => {
+                    setAlbumSource("cloud");
+                    if (signedIn && !cloudLib.hasSyncToken && cloudLib.items.length === 0) {
+                      void refreshCloud();
+                    }
+                  }}
+                >
+                  云端
+                </button>
+              </div>
+              <div className="sidebar-actions">
+                {albumSource === "local" ? (
+                  <>
+                    <button className="icon-btn" onClick={openAddDialog} title="添加本地目录">
+                      <IconPlus size={15} />
+                    </button>
+                    <button className="icon-btn" onClick={() => void refreshAll()} title="刷新">
+                      <IconRefresh size={14} />
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    className="icon-btn"
+                    disabled={!signedIn || cloudLoading}
+                    onClick={() => void refreshCloud()}
+                    title="增量刷新云端"
+                  >
+                    <IconRefresh size={14} />
+                  </button>
                 )}
-              </span>
-              <span>同步</span>
-            </button>
-          </div>
-        </aside>
+              </div>
+            </div>
+
+            <div className="sidebar-tree">
+              {albumSource === "local" ? (
+                <>
+                  <div className="tree-section-label">本地监控目录 ({albums.length})</div>
+                  <div
+                    className={`tree-row ${selectedAlbumPath === "__all__" ? "selected" : ""}`}
+                    onClick={() => setSelectedAlbumPath("__all__")}
+                  >
+                    <IconPhoto size={15} />
+                    <span className="tree-name">全部本地媒体</span>
+                    <span className="tree-meta">{totals.total}</span>
+                  </div>
+                  {albums.map((a) => (
+                    <div
+                      key={a.path}
+                      className={`tree-row ${selectedAlbumPath === a.path ? "selected" : ""}`}
+                      onClick={() => setSelectedAlbumPath(a.path)}
+                      title={a.path}
+                    >
+                      <IconFolder size={15} />
+                      <span className="tree-name">{a.albumName}</span>
+                      <span className="tree-meta">
+                        <span className={`tree-dot ${a.enabled ? "" : "paused"}`} title={a.enabled ? "自动同步中" : "已暂停"} />
+                        <span className="tree-count">{a.pendingCount > 0 ? `${a.pendingCount}待传` : a.totalCount}</span>
+                        <span className="tree-hover-actions" onClick={(e) => e.stopPropagation()}>
+                          <button
+                            className="icon-btn"
+                            onClick={() => void toggleFolder(a.path, !a.enabled)}
+                            title={a.enabled ? "暂停此目录同步" : "开启此目录同步"}
+                          >
+                            <IconSync size={12} />
+                          </button>
+                          <button
+                            className="icon-btn danger"
+                            onClick={() => void removeFolder(a.path, a.albumName)}
+                            title="移除目录"
+                          >
+                            <IconTrash size={12} />
+                          </button>
+                        </span>
+                      </span>
+                    </div>
+                  ))}
+                </>
+              ) : (
+                <>
+                  <div className="tree-section-label">Google Photos 云端</div>
+                  <div
+                    className={`tree-row ${selectedCloudAlbum === "__all__" ? "selected" : ""}`}
+                    onClick={() => {
+                      setSelectedCloudAlbum("__all__");
+                      setCloudLimit(120);
+                    }}
+                  >
+                    <IconPhoto size={15} />
+                    <span className="tree-name">全部云端媒体</span>
+                    <span className="tree-meta">{cloudLib.items.length}</span>
+                  </div>
+                  {cloudLib.albums.map((ca) => (
+                    <div
+                      key={ca.key}
+                      className={`tree-row ${selectedCloudAlbum === ca.key ? "selected" : ""}`}
+                      onClick={() => {
+                        setSelectedCloudAlbum(ca.key);
+                        setCloudLimit(120);
+                      }}
+                      title={ca.title}
+                    >
+                      <IconFolder size={15} />
+                      <span className="tree-name">{ca.title}</span>
+                      <span className="tree-meta">{ca.totalItems}</span>
+                    </div>
+                  ))}
+                </>
+              )}
+            </div>
+          </aside>
         )}
 
         <main className="canvas">
+          {/* Panel Header inside white card */}
+          <div className="panel-header">
+            <div className="panel-title-wrap">
+              <span className="panel-title">
+                {page === "sync"
+                  ? "自动同步与设置"
+                  : albumSource === "cloud"
+                    ? selectedCloudAlbum === "__all__"
+                      ? "全部云端媒体"
+                      : cloudLib.albums.find((x) => x.key === selectedCloudAlbum)?.title || "云端相册"
+                    : selectedAlbumPath === "__all__"
+                      ? "全部本地目录"
+                      : albums.find((x) => x.path === selectedAlbumPath)?.albumName || "本地相册"}
+              </span>
+              <span className="panel-sub">
+                {page === "sync"
+                  ? `待传 ${totals.pending} 项 · 已同步 ${totals.synced} 项`
+                  : albumSource === "cloud"
+                    ? `${cloudVisibleItems.length} 项${cloudLib.updatedAt ? ` · 更新于 ${cloudLib.updatedAt}` : ""}`
+                    : `${visibleItems.length} 项 · 未同步 ${totals.pending}`}
+              </span>
+            </div>
+
+            <div className="panel-tools">
+              {page === "albums" ? (
+                <>
+                  {albumSource === "local" && (
+                    <div className="segmented" role="group" aria-label="同步状态筛选">
+                      <button
+                        className={`seg-btn ${filter === "all" ? "active" : ""}`}
+                        onClick={() => setFilter("all")}
+                      >
+                        全部
+                      </button>
+                      <button
+                        className={`seg-btn ${filter === "pending" ? "active" : ""}`}
+                        onClick={() => setFilter("pending")}
+                      >
+                        未同步
+                      </button>
+                      <button
+                        className={`seg-btn ${filter === "synced" ? "active" : ""}`}
+                        onClick={() => setFilter("synced")}
+                      >
+                        已同步
+                      </button>
+                    </div>
+                  )}
+                  {renderLayoutSwitch()}
+                  {albumSource === "local" && totals.pending > 0 && (
+                    <button
+                      className="btn btn-filled"
+                      disabled={!signedIn || autoState.running}
+                      onClick={() => void syncNow()}
+                    >
+                      <IconSync size={14} /> 同步 ({totals.pending})
+                    </button>
+                  )}
+                  {albumSource === "cloud" && (
+                    <button
+                      className="btn btn-outlined"
+                      disabled={!signedIn || cloudLoading}
+                      onClick={() => void refreshCloud()}
+                    >
+                      <IconRefresh size={14} /> {cloudLoading ? "同步中…" : "增量刷新"}
+                    </button>
+                  )}
+                </>
+              ) : (
+                <button
+                  className="btn btn-filled"
+                  disabled={!signedIn || autoState.running || albums.length === 0}
+                  onClick={() => void syncNow()}
+                >
+                  <IconSync size={14} /> {autoState.running ? "正在同步…" : "立即同步全部"}
+                </button>
+              )}
+            </div>
+          </div>
+
           <div className="canvas-scroll">
             {!signedIn && (
               <div className="tonal-card" style={{ background: "var(--md-warn-container)" }}>
                 <div className="row-between">
                   <div>
                     <div style={{ fontWeight: 600, color: "var(--md-warn)" }}>尚未登录 Google 账号</div>
-                    <div style={{ fontSize: 13, color: "var(--md-on-surface-variant)" }}>
-                      登录后即可自动将本地相册目录增量同步到 Google Photos。
+                    <div style={{ fontSize: 12, color: "var(--md-on-surface-variant)" }}>
+                      登录后即可自动将本地相册目录增量同步到 Google Photos 并浏览云端相册。
                     </div>
                   </div>
                   <button className="btn btn-filled" onClick={() => setLoginOpen(true)}>
@@ -786,346 +978,34 @@ export default function App() {
             )}
 
             {page === "albums" ? (
-              <>
-                <div className="page-head">
-                  <div>
-                    <h1 className="page-title">相册预览</h1>
-                    <p className="page-sub">
-                      {albumSource === "local"
-                        ? `共 ${albums.length} 个本地目录 · 已同步 ${totals.synced} 项 · 未同步 ${totals.pending} 项`
-                        : `云端共 ${cloudLib.items.length} 项媒体 · ${cloudLib.albums.length} 个相册${
-                            cloudLib.updatedAt ? ` · 更新于 ${cloudLib.updatedAt}` : ""
-                          }`}
-                    </p>
-                  </div>
-                  <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-                    <div className="segmented" role="group" aria-label="相册来源">
-                      <button
-                        className={`seg-btn ${albumSource === "local" ? "active" : ""}`}
-                        onClick={() => setAlbumSource("local")}
-                      >
-                        {albumSource === "local" && <IconCheck size={14} />}
-                        本地目录
-                      </button>
-                      <button
-                        className={`seg-btn ${albumSource === "cloud" ? "active" : ""}`}
-                        onClick={() => {
-                          setAlbumSource("cloud");
-                          if (signedIn && !cloudLib.hasSyncToken && cloudLib.items.length === 0) {
-                            void refreshCloud();
-                          }
-                        }}
-                      >
-                        {albumSource === "cloud" && <IconCheck size={14} />}
-                        云端相册
-                      </button>
+              albumSource === "cloud" ? (
+                cloudLib.items.length === 0 && cloudLib.albums.length === 0 ? (
+                  <div className="empty-state">
+                    <IconPhoto size={36} />
+                    <div style={{ fontSize: 14, fontWeight: 500, color: "var(--md-on-surface)" }}>
+                      {cloudLoading ? "正在从 Google Photos 同步云端库…" : "暂无云端相册缓存"}
                     </div>
-
-                    {albumSource === "local" ? (
-                      <>
-                        <button className="btn btn-tonal" onClick={() => void refreshAll()}>
-                          <IconRefresh size={16} /> 刷新
-                        </button>
-                        <button className="btn btn-filled" onClick={openAddDialog}>
-                          <IconPlus size={16} /> 添加目录
-                        </button>
-                      </>
-                    ) : (
+                    <div>
+                      首次拉取会建立本地索引缓存，之后仅增量同步变更；缩略图按需缓存在本地磁盘。
+                    </div>
+                    {!cloudLoading && (
                       <button
                         className="btn btn-filled"
-                        disabled={!signedIn || cloudLoading}
+                        disabled={!signedIn}
                         onClick={() => void refreshCloud()}
                       >
-                        <IconRefresh size={16} />
-                        {cloudLoading ? "增量同步中…" : "增量刷新云端"}
+                        <IconRefresh size={14} /> 立即拉取云端库
                       </button>
                     )}
                   </div>
-                </div>
-
-                {albumSource === "cloud" ? (
-                  cloudLib.items.length === 0 && cloudLib.albums.length === 0 ? (
-                    <div className="empty-state">
-                      <IconPhoto size={40} />
-                      <div style={{ fontSize: 16, fontWeight: 500, color: "var(--md-on-surface)" }}>
-                        {cloudLoading ? "正在从 Google Photos 同步云端库…" : "暂无云端相册缓存"}
-                      </div>
-                      <div>
-                        首次拉取会建立本地索引缓存，之后仅增量同步变更；缩略图按需下载并缓存到本地磁盘，不会重复拉取原图。
-                      </div>
-                      {!cloudLoading && (
-                        <button
-                          className="btn btn-filled"
-                          disabled={!signedIn}
-                          onClick={() => void refreshCloud()}
-                        >
-                          <IconRefresh size={16} /> 立即拉取云端库
-                        </button>
-                      )}
-                    </div>
-                  ) : (
-                    <>
-                      {cloudLib.albums.length > 0 && (
-                        <div className="album-strip">
-                          <div
-                            className={`album-card ${selectedCloudAlbum === "__all__" ? "selected" : ""}`}
-                            onClick={() => {
-                              setSelectedCloudAlbum("__all__");
-                              setCloudLimit(120);
-                            }}
-                          >
-                            <div className="album-card-top">
-                              <div className="album-name">全部云端媒体</div>
-                              <span className="chip info">{cloudLib.items.length} 项</span>
-                            </div>
-                            <div className="album-path">包含其他设备同步到 Google Photos 的照片</div>
-                          </div>
-
-                          {cloudLib.albums.map((ca) => (
-                            <div
-                              key={ca.key}
-                              className={`album-card ${selectedCloudAlbum === ca.key ? "selected" : ""}`}
-                              onClick={() => {
-                                setSelectedCloudAlbum(ca.key);
-                                setCloudLimit(120);
-                              }}
-                            >
-                              <div className="album-card-top">
-                                <div className="album-name" title={ca.title}>
-                                  {ca.title}
-                                </div>
-                                <span className="chip info">{ca.totalItems} 项</span>
-                              </div>
-                              <div className="album-path">云端相册</div>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-
-                      <div className="toolbar">
-                        <span style={{ fontSize: 13, color: "var(--md-on-surface-variant)" }}>
-                          共 {cloudVisibleItems.length} 项云端媒体
-                        </span>
-                        {renderLayoutSwitch()}
-                      </div>
-
-                      {layout === "timeline" ? (
-                        <div className="timeline-groups">
-                          {Object.entries(
-                            cloudPagedItems.reduce<Record<string, Array<{ item: (typeof cloudPagedItems)[0]; idx: number }>>>(
-                              (acc, item, idx) => {
-                                const k = dateGroupKey(item.utcTimestamp);
-                                (acc[k] ??= []).push({ item, idx });
-                                return acc;
-                              },
-                              {},
-                            ),
-                          ).map(([dateLabel, group]) => (
-                            <section key={dateLabel}>
-                              <h3 className="timeline-date">
-                                {dateLabel}
-                                <span className="timeline-count">{group.length} 项</span>
-                              </h3>
-                              <div className="photo-grid">
-                                {group.map(({ item, idx }) => (
-                                  <div
-                                    key={item.mediaKey}
-                                    className="photo-tile"
-                                    onClick={() => setCloudLightboxIdx(idx)}
-                                    title={`${item.filename} (${fmtBytes(item.sizeBytes)})`}
-                                  >
-                                    <img
-                                      src={cloudMediaUrl(item.mediaKey, "thumbs")}
-                                      alt={item.filename}
-                                      loading="lazy"
-                                    />
-                                    {item.isVideo && (
-                                      <span className="tile-video-mark">
-                                        <IconPlay size={12} />
-                                      </span>
-                                    )}
-                                    <div className="tile-caption">{item.filename}</div>
-                                  </div>
-                                ))}
-                              </div>
-                            </section>
-                          ))}
-                        </div>
-                      ) : (
-                        <div className={layout === "masonry" ? "photo-masonry" : "photo-grid"}>
-                          {cloudPagedItems.map((item, idx) => (
-                            <div
-                              key={item.mediaKey}
-                              className="photo-tile"
-                              onClick={() => setCloudLightboxIdx(idx)}
-                              title={`${item.filename} (${fmtBytes(item.sizeBytes)})`}
-                            >
-                              <img
-                                src={cloudMediaUrl(item.mediaKey, layout === "masonry" ? "preview" : "thumbs")}
-                                alt={item.filename}
-                                loading="lazy"
-                              />
-                              {item.isVideo && (
-                                <span className="tile-video-mark">
-                                  <IconPlay size={12} />
-                                </span>
-                              )}
-                              <div className="tile-caption">{item.filename}</div>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-
-                      {cloudVisibleItems.length > cloudLimit && (
-                        <div style={{ display: "flex", justifyContent: "center", paddingTop: 8 }}>
-                          <button
-                            className="btn btn-tonal"
-                            onClick={() => setCloudLimit((n) => n + 120)}
-                          >
-                            加载更多 ({cloudVisibleItems.length - cloudLimit} 项)
-                          </button>
-                        </div>
-                      )}
-                    </>
-                  )
-                ) : albums.length === 0 ? (
-                  <div className="empty-state">
-                    <IconFolder size={40} />
-                    <div style={{ fontSize: 16, fontWeight: 500, color: "var(--md-on-surface)" }}>
-                      还没有添加任何相册目录
-                    </div>
-                    <div>点击左上角「+」或右上角「添加目录」，可同时管理多个本地相册文件夹。</div>
-                    <button className="btn btn-filled" onClick={openAddDialog}>
-                      <IconPlus size={16} /> 选择第一个目录
-                    </button>
-                  </div>
                 ) : (
                   <>
-                    {/* Multi-directory album cards */}
-                    <div className="album-strip">
-                      <div
-                        className={`album-card ${selectedAlbumPath === "__all__" ? "selected" : ""}`}
-                        onClick={() => setSelectedAlbumPath("__all__")}
-                      >
-                        <div className="album-card-top">
-                          <div className="album-name">全部相册</div>
-                          <span className="chip info">{totals.total} 项</span>
-                        </div>
-                        <div className="album-path">汇总所有已监控的本地目录</div>
-                        <div className="album-progress-track">
-                          <div
-                            className="album-progress-fill"
-                            style={{
-                              width: `${totals.total ? Math.round((totals.synced / totals.total) * 100) : 0}%`,
-                            }}
-                          />
-                        </div>
-                        <div className="album-meta">
-                          <span>已同步 {totals.synced}</span>
-                          <span>未同步 {totals.pending}</span>
-                        </div>
-                      </div>
-
-                      {albums.map((a) => {
-                        const pct = a.totalCount ? Math.round((a.syncedCount / a.totalCount) * 100) : 0;
-                        return (
-                          <div
-                            key={a.path}
-                            className={`album-card ${selectedAlbumPath === a.path ? "selected" : ""}`}
-                            onClick={() => setSelectedAlbumPath(a.path)}
-                          >
-                            <div className="album-card-top">
-                              <div className="album-name" title={a.albumName}>
-                                {a.albumName}
-                              </div>
-                              <div
-                                style={{ display: "flex", alignItems: "center", gap: 4 }}
-                                onClick={(e) => e.stopPropagation()}
-                              >
-                                <button
-                                  className={`m3-switch ${a.enabled ? "on" : ""}`}
-                                  style={{ transform: "scale(0.75)", transformOrigin: "right center" }}
-                                  onClick={() => void toggleFolder(a.path, !a.enabled)}
-                                  title={a.enabled ? "已开启自动同步" : "已暂停自动同步"}
-                                >
-                                  <span className="m3-switch-thumb" />
-                                </button>
-                                <button
-                                  className="icon-btn danger"
-                                  onClick={() => void removeFolder(a.path, a.albumName)}
-                                  title="移除此目录"
-                                >
-                                  <IconTrash size={15} />
-                                </button>
-                              </div>
-                            </div>
-                            <div className="album-path" title={a.path}>
-                              {a.path}
-                            </div>
-                            <div className="album-progress-track">
-                              <div className="album-progress-fill" style={{ width: `${pct}%` }} />
-                            </div>
-                            <div className="album-meta">
-                              <span>{a.error ? "目录不可访问" : `已同步 ${a.syncedCount} / ${a.totalCount}`}</span>
-                              <span>{a.pendingCount > 0 ? `待传 ${a.pendingCount}` : "已全部同步"}</span>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-
-                    {/* Filter Segmented Button */}
-                    <div className="toolbar">
-                      <div className="segmented" role="group" aria-label="同步状态筛选">
-                        <button
-                          className={`seg-btn ${filter === "all" ? "active" : ""}`}
-                          onClick={() => setFilter("all")}
-                        >
-                          {filter === "all" && <IconCheck size={14} />}
-                          全部 ({visibleItems.length})
-                        </button>
-                        <button
-                          className={`seg-btn ${filter === "pending" ? "active" : ""}`}
-                          onClick={() => setFilter("pending")}
-                        >
-                          {filter === "pending" && <IconCheck size={14} />}
-                          未同步
-                        </button>
-                        <button
-                          className={`seg-btn ${filter === "synced" ? "active" : ""}`}
-                          onClick={() => setFilter("synced")}
-                        >
-                          {filter === "synced" && <IconCheck size={14} />}
-                          已同步
-                        </button>
-                      </div>
-
-                      <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-                        {renderLayoutSwitch()}
-                        {totals.pending > 0 && (
-                          <button
-                            className="btn btn-tonal"
-                            disabled={!signedIn || autoState.running}
-                            onClick={() => void syncNow()}
-                          >
-                            <IconSync size={16} /> 立即同步 ({totals.pending})
-                          </button>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Photo Grid / Masonry / Timeline */}
-                    {visibleItems.length === 0 ? (
-                      <div className="empty-state">
-                        <IconPhoto size={36} />
-                        <div>当前筛选条件下没有媒体文件</div>
-                      </div>
-                    ) : layout === "timeline" ? (
+                    {layout === "timeline" ? (
                       <div className="timeline-groups">
                         {Object.entries(
-                          visibleItems.reduce<Record<string, Array<{ item: (typeof visibleItems)[0]; idx: number }>>>(
+                          cloudPagedItems.reduce<Record<string, Array<{ item: (typeof cloudPagedItems)[0]; idx: number }>>>(
                             (acc, item, idx) => {
-                              const k = dateGroupKey(0, item.modified);
+                              const k = dateGroupKey(item.utcTimestamp);
                               (acc[k] ??= []).push({ item, idx });
                               return acc;
                             },
@@ -1138,45 +1018,102 @@ export default function App() {
                               <span className="timeline-count">{group.length} 项</span>
                             </h3>
                             <div className="photo-grid">
-                              {group.map(({ item, idx }) => {
-                                const isUp = !!uploadingPaths[item.path];
-                                return (
-                                  <div
-                                    key={item.path}
-                                    className="photo-tile"
-                                    onClick={() => setLightboxIdx(idx)}
-                                    title={`${item.name} (${fmtBytes(item.size)})`}
-                                  >
-                                    {item.isVideo ? (
-                                      <video src={mediaUrl(item.path)} preload="metadata" muted />
-                                    ) : (
-                                      <img src={mediaUrl(item.path)} alt={item.name} loading="lazy" />
-                                    )}
-                                    {item.isVideo && (
-                                      <span className="tile-video-mark">
-                                        <IconPlay size={12} />
-                                      </span>
-                                    )}
-                                    {isUp ? (
-                                      <span className="tile-badge uploading">上传中</span>
-                                    ) : (
-                                      !item.synced && (
-                                        <span className="tile-unsynced" title="尚未同步到 Google Photos">
-                                          <IconCloudOff size={14} />
-                                        </span>
-                                      )
-                                    )}
-                                    <div className="tile-caption">{item.name}</div>
-                                  </div>
-                                );
-                              })}
+                              {group.map(({ item, idx }) => (
+                                <div
+                                  key={item.mediaKey}
+                                  className="photo-tile"
+                                  onClick={() => setCloudLightboxIdx(idx)}
+                                  title={`${item.filename} (${fmtBytes(item.sizeBytes)})`}
+                                >
+                                  <img
+                                    src={cloudMediaUrl(item.mediaKey, "thumbs")}
+                                    alt={item.filename}
+                                    loading="lazy"
+                                  />
+                                  {item.isVideo && (
+                                    <span className="tile-video-mark">
+                                      <IconPlay size={14} />
+                                    </span>
+                                  )}
+                                  <div className="tile-caption">{item.filename}</div>
+                                </div>
+                              ))}
                             </div>
                           </section>
                         ))}
                       </div>
                     ) : (
                       <div className={layout === "masonry" ? "photo-masonry" : "photo-grid"}>
-                        {visibleItems.map((item, idx) => {
+                        {cloudPagedItems.map((item, idx) => (
+                          <div
+                            key={item.mediaKey}
+                            className="photo-tile"
+                            onClick={() => setCloudLightboxIdx(idx)}
+                            title={`${item.filename} (${fmtBytes(item.sizeBytes)})`}
+                          >
+                            <img
+                              src={cloudMediaUrl(item.mediaKey, layout === "masonry" ? "preview" : "thumbs")}
+                              alt={item.filename}
+                              loading="lazy"
+                            />
+                            {item.isVideo && (
+                              <span className="tile-video-mark">
+                                <IconPlay size={14} />
+                              </span>
+                            )}
+                            <div className="tile-caption">{item.filename}</div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {cloudVisibleItems.length > cloudLimit && (
+                      <div style={{ display: "flex", justifyContent: "center", paddingTop: 6 }}>
+                        <button
+                          className="btn btn-outlined"
+                          onClick={() => setCloudLimit((n) => n + 120)}
+                        >
+                          加载更多 ({cloudVisibleItems.length - cloudLimit} 项)
+                        </button>
+                      </div>
+                    )}
+                  </>
+                )
+              ) : albums.length === 0 ? (
+                <div className="empty-state">
+                  <IconFolder size={36} />
+                  <div style={{ fontSize: 14, fontWeight: 500, color: "var(--md-on-surface)" }}>
+                    还没有添加任何本地目录
+                  </div>
+                  <div>点击左侧目录栏的「+」按钮，可同时管理多个本地相册文件夹。</div>
+                  <button className="btn btn-filled" onClick={openAddDialog}>
+                    <IconPlus size={14} /> 添加第一个目录
+                  </button>
+                </div>
+              ) : visibleItems.length === 0 ? (
+                <div className="empty-state">
+                  <IconPhoto size={32} />
+                  <div>当前筛选条件下没有媒体文件</div>
+                </div>
+              ) : layout === "timeline" ? (
+                <div className="timeline-groups">
+                  {Object.entries(
+                    visibleItems.reduce<Record<string, Array<{ item: (typeof visibleItems)[0]; idx: number }>>>(
+                      (acc, item, idx) => {
+                        const k = dateGroupKey(0, item.modified);
+                        (acc[k] ??= []).push({ item, idx });
+                        return acc;
+                      },
+                      {},
+                    ),
+                  ).map(([dateLabel, group]) => (
+                    <section key={dateLabel}>
+                      <h3 className="timeline-date">
+                        {dateLabel}
+                        <span className="timeline-count">{group.length} 项</span>
+                      </h3>
+                      <div className="photo-grid">
+                        {group.map(({ item, idx }) => {
                           const isUp = !!uploadingPaths[item.path];
                           return (
                             <div
@@ -1190,50 +1127,67 @@ export default function App() {
                               ) : (
                                 <img src={mediaUrl(item.path)} alt={item.name} loading="lazy" />
                               )}
-
                               {item.isVideo && (
                                 <span className="tile-video-mark">
-                                  <IconPlay size={12} />
+                                  <IconPlay size={14} />
                                 </span>
                               )}
-
                               {isUp ? (
-                                <span className="tile-badge uploading">上传中</span>
+                                <span className="tile-badge">上传中</span>
                               ) : (
                                 !item.synced && (
                                   <span className="tile-unsynced" title="尚未同步到 Google Photos">
-                                    <IconCloudOff size={14} />
+                                    <IconCloudOff size={13} />
                                   </span>
                                 )
                               )}
-
                               <div className="tile-caption">{item.name}</div>
                             </div>
                           );
                         })}
                       </div>
-                    )}
-                  </>
-                )}
-              </>
-            ) : (
-              /* Sync Management View */
-              <>
-                <div className="page-head">
-                  <div>
-                    <h1 className="page-title">自动同步与状态</h1>
-                    <p className="page-sub">
-                      后台自动扫描已添加的相册目录，增量上传新照片与视频
-                    </p>
-                  </div>
-                  <button
-                    className="btn btn-filled"
-                    disabled={!signedIn || autoState.running || albums.length === 0}
-                    onClick={() => void syncNow()}
-                  >
-                    <IconSync size={16} /> {autoState.running ? "正在同步…" : "立即同步全部"}
-                  </button>
+                    </section>
+                  ))}
                 </div>
+              ) : (
+                <div className={layout === "masonry" ? "photo-masonry" : "photo-grid"}>
+                  {visibleItems.map((item, idx) => {
+                    const isUp = !!uploadingPaths[item.path];
+                    return (
+                      <div
+                        key={item.path}
+                        className="photo-tile"
+                        onClick={() => setLightboxIdx(idx)}
+                        title={`${item.name} (${fmtBytes(item.size)})`}
+                      >
+                        {item.isVideo ? (
+                          <video src={mediaUrl(item.path)} preload="metadata" muted />
+                        ) : (
+                          <img src={mediaUrl(item.path)} alt={item.name} loading="lazy" />
+                        )}
+                        {item.isVideo && (
+                          <span className="tile-video-mark">
+                            <IconPlay size={14} />
+                          </span>
+                        )}
+                        {isUp ? (
+                          <span className="tile-badge">上传中</span>
+                        ) : (
+                          !item.synced && (
+                            <span className="tile-unsynced" title="尚未同步到 Google Photos">
+                              <IconCloudOff size={13} />
+                            </span>
+                          )
+                        )}
+                        <div className="tile-caption">{item.name}</div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )
+            ) : (
+              /* Sync & Settings View */
+              <>
 
                 {/* Auto-sync control card */}
                 <div className="tonal-card">
@@ -1476,6 +1430,30 @@ export default function App() {
           </div>
         </main>
       </div>
+
+      {/* Minimal Bottom Status Bar */}
+      <footer className="statusbar">
+        <div className="status-left">
+          <span className="status-item">
+            <span className={`dot ${autoState.running ? "syncing" : config.autoSync ? "active" : ""}`} />
+            {autoState.running
+              ? `正在同步${autoState.currentFolder ? ` · ${autoState.currentFolder}` : "…"}`
+              : config.autoSync
+                ? `自动同步 · 每 ${config.intervalSec} 秒`
+                : "自动同步已暂停"}
+          </span>
+          {autoState.lastRunAt && <span className="status-item">上次检查 {autoState.lastRunAt}</span>}
+        </div>
+        <div className="status-right">
+          {!compact && (
+            <>
+              <span className="status-item">已同步 {totals.synced}</span>
+              <span className="status-item">待传 {totals.pending}</span>
+            </>
+          )}
+          <span className="status-item">{status?.version || "dev"}</span>
+        </div>
+      </footer>
 
       {/* Add Folder M3 Dialog */}
       {addOpen && (
