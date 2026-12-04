@@ -340,6 +340,7 @@ func (s *Service) Preview(root string, recursive bool) (Preview, error) {
 	}
 	cfg, _ := s.store.LoadConfig()
 	ignored := ignoredMap(cfg)
+	trashed := s.trashedCloudKeys()
 	files, err := album.Collect(root, recursive, time.Time{}, time.Time{})
 	if err != nil {
 		return Preview{}, err
@@ -354,10 +355,20 @@ func (s *Service) Preview(root string, recursive bool) (Preview, error) {
 			IsVideo:  f.IsVideo,
 			Modified: f.ModTime.Format("2006-01-02 15:04"),
 		}
+		rec, known := idx.Records[f.Path]
+		inTrash := false
+		if known {
+			for _, pk := range rec.Parts {
+				if trashed[pk] {
+					inTrash = true
+					break
+				}
+			}
+		}
 		if ignored[f.Path] {
 			row.Skipped = true
 			row.SkipWhy = "ignored"
-		} else if rec, known := idx.Records[f.Path]; known && rec.Size == f.Size && rec.ModTime.Equal(f.ModTime) {
+		} else if known && !inTrash && rec.Size == f.Size && rec.ModTime.Equal(f.ModTime) {
 			row.Skipped = true
 			row.SkipWhy = "already uploaded"
 		}
@@ -402,6 +413,7 @@ func (s *Service) Run(ctx context.Context, opts SyncOptions, sink EventSink) (Sy
 		DryRun:    opts.DryRun,
 		Force:     opts.Force,
 		Ignored:   ignoredMap(cfg),
+		Trashed:   s.trashedCloudKeys(),
 		Reporter:  rep,
 	}}
 	stats, err := syncer.Run(ctx, opts.Root)
@@ -616,6 +628,15 @@ func (s *Service) AlbumsOverview() ([]AlbumView, error) {
 	if err != nil {
 		return nil, err
 	}
+	cloudCache, _ := s.store.LoadCloudLibrary()
+	trashedKeys := map[string]bool{}
+	if cloudCache != nil {
+		for k, ci := range cloudCache.Items {
+			if ci.TrashTimestamp > 0 {
+				trashedKeys[k] = true
+			}
+		}
+	}
 	views := make([]AlbumView, 0, len(cfg.Folders))
 	for _, f := range cfg.Folders {
 		title := f.AlbumName
@@ -640,7 +661,16 @@ func (s *Service) AlbumsOverview() ([]AlbumView, error) {
 		for _, mf := range files {
 			rec, known := idx.Records[mf.Path]
 			isIgnored := ignored[mf.Path]
-			synced := !isIgnored && known && rec.Size == mf.Size && !rec.ModTime.IsZero() && rec.ModTime.Equal(mf.ModTime)
+			inCloudTrash := false
+			if known {
+				for _, pk := range rec.Parts {
+					if trashedKeys[pk] {
+						inCloudTrash = true
+						break
+					}
+				}
+			}
+			synced := !isIgnored && !inCloudTrash && known && rec.Size == mf.Size && !rec.ModTime.IsZero() && rec.ModTime.Equal(mf.ModTime)
 			item := AlbumMediaItem{
 				Path:     mf.Path,
 				Name:     filepath.Base(mf.Path),
@@ -810,6 +840,13 @@ func (s *Service) SyncAllFolders(ctx context.Context, manual bool, sink EventSin
 	}, sink)
 
 	if manual || totalUploaded > 0 || lastErr != "" {
+		if totalUploaded > 0 {
+			if cache, cerr := s.store.LoadCloudLibrary(); cerr == nil && cache.SyncToken != "" {
+				if _, rerr := s.RefreshCloudLibrary(ctx, sink); rerr == nil && sink != nil {
+					sink.Event("cloud:updated", nil)
+				}
+			}
+		}
 		if sink != nil {
 			if lastErr != "" {
 				sink.Event("sync:finish", map[string]any{"ok": false, "error": lastErr, "uploaded": totalUploaded})
@@ -1040,6 +1077,20 @@ func ignoredMap(cfg store.SyncConfig) map[string]bool {
 	m := make(map[string]bool, len(cfg.IgnoredPaths))
 	for _, p := range cfg.IgnoredPaths {
 		m[store.NormalizePath(p)] = true
+	}
+	return m
+}
+
+func (s *Service) trashedCloudKeys() map[string]bool {
+	m := map[string]bool{}
+	cache, err := s.store.LoadCloudLibrary()
+	if err != nil || cache == nil {
+		return m
+	}
+	for k, ci := range cache.Items {
+		if ci.TrashTimestamp > 0 {
+			m[k] = true
+		}
 	}
 	return m
 }

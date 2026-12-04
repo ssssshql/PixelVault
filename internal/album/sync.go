@@ -50,6 +50,9 @@ type Options struct {
 	DateFrom, DateTo time.Time
 	// Ignored contains normalized local paths skipped by sync (e.g. trashed upstream).
 	Ignored map[string]bool
+	// Trashed contains cloud media keys currently in Google Photos trash so
+	// local records pointing to them are re-synced/restored instead of skipped.
+	Trashed map[string]bool
 	// Reporter receives progress; nil discards.
 	Reporter Reporter
 }
@@ -138,9 +141,18 @@ func (s *Syncer) Run(ctx context.Context, root string) (Stats, error) {
 			continue
 		}
 		rec, known := idx.Records[f.Path]
+		inTrash := false
+		if known {
+			for _, pk := range rec.Parts {
+				if s.Opts.Trashed[pk] {
+					inTrash = true
+					break
+				}
+			}
+		}
 		switch {
 		case s.Opts.Force:
-		case known && rec.Size == f.Size && !rec.ModTime.IsZero() && rec.ModTime.Equal(f.ModTime):
+		case known && !inTrash && rec.Size == f.Size && !rec.ModTime.IsZero() && rec.ModTime.Equal(f.ModTime):
 			rep.Skip(f.Path, "already uploaded")
 			stats.Skipped++
 			continue
@@ -256,6 +268,9 @@ func (s *Syncer) uploadFile(ctx context.Context, sess *photos.Session, f MediaFi
 	result, err := s.Client.Upload(ctx, sess, f.Path, filepath.Base(f.Path))
 	if err != nil {
 		return nil, 0, "", err
+	}
+	if s.Opts.Trashed[result.MediaKey] && result.DedupKey != "" {
+		_ = s.Client.RestoreFromTrash(ctx, sess, result.DedupKey)
 	}
 	return []string{result.MediaKey}, result.Size, result.SHA1, nil
 }

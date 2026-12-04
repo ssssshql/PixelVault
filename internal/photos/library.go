@@ -298,6 +298,33 @@ func (c *Client) Trash(ctx context.Context, sess *Session, mediaKey, dedupKey st
 	return nil
 }
 
+// RestoreFromTrash restores a media item from Google Photos trash by its dedup key
+// (same RPC as Trash, with action varint(2, 3)).
+func (c *Client) RestoreFromTrash(ctx context.Context, sess *Session, dedupKey string) error {
+	if dedupKey == "" {
+		return fmt.Errorf("photos: restore needs a dedup key")
+	}
+	body := wire.Join(
+		wire.Varint(2, 3),
+		wire.String(3, dedupKey),
+		wire.Varint(4, 1),
+		wire.Bytes(8, wire.Bytes(4, wire.Join(
+			wire.Bytes(2, nil),
+			wire.Bytes(3, wire.Bytes(1, nil)),
+			wire.Bytes(4, nil),
+			wire.Bytes(5, wire.Bytes(1, nil)),
+		))),
+		wire.Bytes(9, wire.Join(
+			wire.Varint(1, 5),
+			wire.Bytes(2, wire.Join(wire.Varint(1, 49029607), wire.String(2, "28"))),
+		)),
+	)
+	if _, err := c.authedRPC(ctx, sess, "restore", c.ep.Trash, body, false); err != nil {
+		return err
+	}
+	return nil
+}
+
 // DownloadURL prepares an original-resolution content URL for a media key. The
 // returned URL is short-lived and carries no account credential.
 func (c *Client) DownloadURL(ctx context.Context, sess *Session, mediaKey string, size int64) (string, error) {
