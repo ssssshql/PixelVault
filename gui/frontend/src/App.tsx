@@ -582,12 +582,20 @@ export default function App() {
     let hls: Hls | null = null;
     if (Hls.isSupported()) {
       hls = new Hls({
-        maxBufferLength: 15,
-        maxMaxBufferLength: 30,
+        startLevel: -1,
+        capLevelToPlayerSize: false,
+        maxBufferLength: 20,
+        maxMaxBufferLength: 40,
       });
       hls.loadSource(cloudHlsUrl(activeCloudLightbox.mediaKey));
       hls.attachMedia(el);
-      hls.on(Hls.Events.MANIFEST_PARSED, () => {
+      hls.on(Hls.Events.MANIFEST_PARSED, (_evt, data) => {
+        if (hls && data.levels.length > 0) {
+          // Pick the highest resolution level immediately instead of ramping up from 116x256.
+          const topIdx = data.levels.length - 1;
+          hls.currentLevel = topIdx;
+          hls.nextLevel = topIdx;
+        }
         void el.play().catch(() => {});
       });
       hls.on(Hls.Events.ERROR, (_evt, data) => {
@@ -1516,10 +1524,21 @@ export default function App() {
       {activeLightbox && lightboxIdx !== null && (
         <div className="lightbox" onClick={() => setLightboxIdx(null)}>
           <div className="lightbox-top" onClick={(e) => e.stopPropagation()}>
-            <div style={{ fontWeight: 500 }}>{activeLightbox.name}</div>
-            <button className="icon-btn" style={{ color: "#fff" }} onClick={() => setLightboxIdx(null)}>
-              <IconClose size={20} />
-            </button>
+            <div style={{ fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+              {activeLightbox.name}
+            </div>
+            <div className="lightbox-actions">
+              <button
+                className="icon-btn"
+                onClick={() => void toggleIgnoreLocal(activeLightbox.path, !activeLightbox.ignored)}
+                title={activeLightbox.ignored ? "恢复自动上传" : "标记为不上传"}
+              >
+                <IconCloudOff size={18} />
+              </button>
+              <button className="icon-btn" onClick={() => setLightboxIdx(null)} title="关闭">
+                <IconClose size={20} />
+              </button>
+            </div>
           </div>
           <div className="lightbox-stage" onClick={(e) => e.stopPropagation()}>
             {lightboxIdx > 0 && (
@@ -1550,18 +1569,9 @@ export default function App() {
             <span>
               相册：{activeLightbox.albumName} · {fmtBytes(activeLightbox.size)} · 修改于 {activeLightbox.modified}
             </span>
-            <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
-              <button
-                className="btn btn-text"
-                style={{ color: "#fff" }}
-                onClick={() => void toggleIgnoreLocal(activeLightbox.path, !activeLightbox.ignored)}
-              >
-                {activeLightbox.ignored ? "恢复自动上传" : "标记为不上传"}
-              </button>
-              <span className={`chip ${activeLightbox.synced ? "ok" : "warn"}`}>
-                {activeLightbox.ignored ? "已忽略（不上传）" : activeLightbox.synced ? "已同步" : "尚未同步"}
-              </span>
-            </div>
+            <span style={{ opacity: 0.75 }}>
+              {activeLightbox.ignored ? "已忽略（不上传）" : activeLightbox.synced ? "已同步" : "尚未同步"}
+            </span>
           </div>
         </div>
       )}
@@ -1572,14 +1582,38 @@ export default function App() {
           onClick={() => setCloudLightboxIdx(null)}
         >
           <div className="lightbox-top" onClick={(e) => e.stopPropagation()}>
-            <div style={{ fontWeight: 500 }}>{activeCloudLightbox.filename}</div>
-            <button
-              className="icon-btn"
-              style={{ color: "#fff" }}
-              onClick={() => setCloudLightboxIdx(null)}
-            >
-              <IconClose size={20} />
-            </button>
+            <div style={{ fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+              {activeCloudLightbox.filename}
+            </div>
+            <div className="lightbox-actions">
+              <button
+                className="icon-btn"
+                disabled={cloudBusy}
+                onClick={() =>
+                  void openOriginal(activeCloudLightbox.mediaKey, activeCloudLightbox.sizeBytes)
+                }
+                title="下载原图/原视频"
+              >
+                <IconDownload size={19} />
+              </button>
+              <button
+                className="icon-btn danger"
+                disabled={cloudBusy}
+                onClick={() =>
+                  void trashCloudItem(activeCloudLightbox.mediaKey, activeCloudLightbox.dedupKey)
+                }
+                title="移入云端回收站（并标记本地不上传）"
+              >
+                <IconTrash size={19} />
+              </button>
+              <button
+                className="icon-btn"
+                onClick={() => setCloudLightboxIdx(null)}
+                title="关闭"
+              >
+                <IconClose size={20} />
+              </button>
+            </div>
           </div>
           <div className="lightbox-stage" onClick={(e) => e.stopPropagation()}>
             {cloudLightboxIdx > 0 && (
@@ -1628,27 +1662,7 @@ export default function App() {
               {fmtBytes(activeCloudLightbox.sizeBytes)}
               {activeCloudLightbox.utcTimestamp ? ` · ${fmtDateMs(activeCloudLightbox.utcTimestamp)}` : ""}
             </span>
-            <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-              <button
-                className="btn btn-tonal"
-                disabled={cloudBusy}
-                onClick={() =>
-                  void openOriginal(activeCloudLightbox.mediaKey, activeCloudLightbox.sizeBytes)
-                }
-              >
-                <IconDownload size={15} /> 下载原图/视频
-              </button>
-              <button
-                className="btn btn-text"
-                style={{ color: "#ffb4ab" }}
-                disabled={cloudBusy}
-                onClick={() =>
-                  void trashCloudItem(activeCloudLightbox.mediaKey, activeCloudLightbox.dedupKey)
-                }
-              >
-                <IconTrash size={15} /> 移入回收站
-              </button>
-            </div>
+            <span style={{ opacity: 0.7 }}>ESC 关闭 · ← / → 切换</span>
           </div>
         </div>
       )}
