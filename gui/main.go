@@ -420,7 +420,16 @@ func main() {
 		OnStartup:     app.startup,
 		OnBeforeClose: app.beforeClose,
 		OnShutdown:    app.shutdown,
-		Bind:          []interface{}{app},
+		SingleInstanceLock: &options.SingleInstanceLock{
+			UniqueId: "com.ssssshql.pixelvault.single-instance",
+			OnSecondInstanceLaunch: func(_ options.SecondInstanceData) {
+				if app.ctx != nil {
+					runtime.WindowShow(app.ctx)
+					runtime.WindowUnminimise(app.ctx)
+				}
+			},
+		},
+		Bind: []interface{}{app},
 		Windows: &windows.Options{
 			IsZoomControlEnabled: false,
 		},
