@@ -429,10 +429,14 @@
   min-height: 0;
   overflow-y: auto;
   padding-right: 4px;
-  padding-bottom: 12px;
+  padding-bottom: 16px;
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+.canvas-scroll > * {
+  flex-shrink: 0;
 }
 
 /* ---------- Bottom Status Bar ---------- */

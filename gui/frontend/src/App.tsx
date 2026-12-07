@@ -156,6 +156,25 @@ export default function App() {
   const [snack, setSnack] = useState<Snack | null>(null);
   const snackTimer = useRef<number | undefined>(undefined);
   const cloudVideoRef = useRef<HTMLVideoElement | null>(null);
+  const menuWrapRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (menuWrapRef.current && !menuWrapRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMenuOpen(false);
+    };
+    window.addEventListener("mousedown", onDown);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("mousedown", onDown);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [menuOpen]);
 
   const notify = useCallback((text: string, error = false) => {
     setSnack({ text, error, id: Date.now() });
@@ -727,7 +746,7 @@ export default function App() {
               {t.syncBtn} ({totals.pending}) →
             </button>
           )}
-          <div className="menu-wrap">
+          <div className="menu-wrap" ref={menuWrapRef}>
             <button
               className="account-pill"
               onClick={() => (signedIn ? setMenuOpen((v) => !v) : setLoginOpen(true))}
@@ -1544,7 +1563,7 @@ export default function App() {
                     </button>
                   </div>
                   <span style={{ fontSize: 12, color: "var(--ink-secondary)" }}>
-                    {t.pendingVolume}: {fmtBytes(totals.pendingBytes)}
+                    {t.pendingVolume}{fmtBytes(totals.pendingBytes)}
                   </span>
                 </div>
 
