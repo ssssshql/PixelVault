@@ -1,8 +1,10 @@
-# gpix
+# PixelVault (gpix)
 
-一个只做两件事的 Go 工具：**伪装成 Pixel XL 安卓客户端**，把本地目录**同步成 Google Photos 相册**。
+一个伪装成 **Pixel XL** 安卓客户端的桌面相册同步工具：将本地相册目录自动增量同步到 **Google Photos**，同时支持浏览云端相册、原画质图片下载与 HLS 高清视频在线播放。
 
-原理取自 [nekohy/guludrive](https://github.com/nekohy/guludrive) 的协议层，但砍掉了它的网盘/虚拟文件系统/载体伪装/Web UI/WebDAV/Cloudflare Worker，只保留"设备身份 + 相册上传"这条最干净的路径。
+![PixelVault 桌面端预览](docs/screenshot.jpg)
+
+原理取自 [nekohy/guludrive](https://github.com/nekohy/guludrive) 的协议层，保留了最干净的"设备身份 + 原画质相册同步 + 云端媒体浏览"路径。
 
 ```
 gpix login  →  伪装设备身份（android_id + master token）
@@ -160,15 +162,13 @@ build-gui.bat
   "Wails applications will not build without the correct build tags" 并弹一个标题为 `Error` 的对话框
 - `-H windowsgui` —— 不加的话启动时会多一个黑色 cmd 窗口
 
-### 界面
+### 界面与特性
 
-- **无原生标题栏**（`Frameless: true`），顶栏自绘，整条可拖拽，右侧最小化/最大化/关闭
-- **Material 3 亮色**，配色对齐 Google 相册网页版：白底、浅灰填充输入框、Google 蓝主色、pill 按钮
-- **四个 Tab**：同步 / 文件 / 账本 / 设备，避免所有功能挤在一页
-- **登录在右上角**：未登录显示「登录」按钮，点开是 M3 对话框（三步引导：打开授权页 → 复制
-  `oauth_token` → 粘贴）；已登录显示头像，点开是账号菜单（打开状态目录 / 退出登录）
-- 同步进度通过 Wails 事件实时推送到界面，逐行更新状态
-- 应用图标由 `tools/make-icon.py` 生成（Pillow），经 `go-winres` 嵌入 exe
+- **无原生标题栏**（`Frameless: true`），顶栏自绘可拖拽，支持最小化 / 最大化 / 最小化到系统托盘 / 小巧模式
+- **明暗双色主题**：深曜石夜间模式与暖白日间模式一键切换
+- **本地与云端双视图**：左侧相册清单支持多本地目录监控与云端相册切换，右侧支持网格 / 瀑布流 / 时间线三种浏览布局
+- **灯箱与视频播放**：支持原画质大图预览、基于 `hls.js` 的最高清自适应视频播放、下载原图/视频与移入回收站
+- **后台守护**：支持单实例运行、开机自启、系统托盘常驻、定时自动增量同步、中英文切换（i18n）及 GitHub Releases 启动自动检测与静默更新
 
 ### 前端结构
 
