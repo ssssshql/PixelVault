@@ -162,23 +162,33 @@ func (s *Service) ApplyUpdate(ctx context.Context, downloadURL string) error {
 	}
 
 	batPath := filepath.Join(os.TempDir(), fmt.Sprintf("pixelvault-update-%d.bat", time.Now().UnixNano()))
-	script := fmt.Sprintf(`@echo off
-timeout /t 2 /nobreak >nul
-:retry
-move /y "%s" "%s" >nul 2>&1
-if errorlevel 1 (
-  timeout /t 1 /nobreak >nul
-  goto retry
-)
-start "" "%s"
-del "%%~f0"
-`, newPath, exePath, exePath)
+	script := strings.Join([]string{
+		"@echo off",
+		"setlocal",
+		"set /a tries=0",
+		"ping -n 2 127.0.0.1 >nul",
+		":retry",
+		fmt.Sprintf(`move /y "%s" "%s" >nul 2>&1`, newPath, exePath),
+		"if errorlevel 1 (",
+		"  set /a tries+=1",
+		"  if %tries% lss 30 (",
+		"    ping -n 2 127.0.0.1 >nul",
+		"    goto retry",
+		"  )",
+		"  goto cleanup",
+		")",
+		fmt.Sprintf(`start "" "%s"`, exePath),
+		":cleanup",
+		`(goto) 2>nul & del "%~f0"`,
+		"",
+	}, "\r\n")
 	if err := os.WriteFile(batPath, []byte(script), 0o600); err != nil {
 		os.Remove(newPath)
 		return err
 	}
 
-	cmd := exec.Command("cmd", "/c", "start", "/min", "", batPath)
+	cmd := exec.Command("cmd.exe", "/c", batPath)
+	configureHiddenCmd(cmd)
 	if err := cmd.Start(); err != nil {
 		os.Remove(newPath)
 		os.Remove(batPath)
