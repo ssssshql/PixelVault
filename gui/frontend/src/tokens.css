@@ -1,54 +1,44 @@
-/* Modern desktop workspace tokens — cool-grey canvas with crisp 1px white panels */
+/* Editorial Dark Obsidian + Warm Cream Paper + Rose Pink tokens */
 
 :root {
-  --md-primary: #2563eb;
-  --md-on-primary: #ffffff;
-  --md-primary-container: #e8f0fe;
-  --md-on-primary-container: #174ea6;
+  /* Dark obsidian surfaces */
+  --bg-canvas: #12121b;
+  --bg-elevated: #1b1b28;
+  --bg-elevated-hover: #242436;
+  --border-dark: rgba(255, 255, 255, 0.09);
 
-  --md-secondary: #5c6470;
-  --md-on-secondary: #ffffff;
-  --md-secondary-container: #eef2f7;
-  --md-on-secondary-container: #1f2328;
+  /* Warm cream paper card */
+  --bg-paper: #faf8f3;
+  --bg-paper-muted: #f0ece2;
+  --ink-paper: #171721;
+  --ink-paper-sub: #6b6862;
+  --border-paper: #e6e0d4;
 
-  --md-error: #dc2626;
-  --md-on-error: #ffffff;
-  --md-error-container: #fee2e2;
-  --md-on-error-container: #991b1b;
+  /* Text on dark */
+  --ink-primary: #f6f4ef;
+  --ink-secondary: #9c9ab0;
 
-  /* Cool-grey outer canvas + pure white inner panels */
-  --md-background: #f1f3f6;
-  --md-on-background: #1f2328;
-  --md-surface: #ffffff;
-  --md-surface-container-lowest: #ffffff;
-  --md-surface-container-low: #f7f8fa;
-  --md-surface-container: #f1f3f6;
-  --md-surface-container-high: #e8ecf1;
-  --md-surface-container-highest: #dce1e8;
-  --md-on-surface: #1f2328;
-  --md-on-surface-variant: #656d76;
-  --md-outline: #d0d7de;
-  --md-outline-variant: #e5e8ec;
+  /* Signature accents */
+  --accent-rose: #f2a7c3;
+  --accent-rose-hover: #f7bad1;
+  --accent-rose-ink: #16151f;
+  --accent-gold: #dfb15b;
+  --accent-crimson: #c95d76;
+  --accent-ok: #4ade80;
+  --accent-ok-dark: #15803d;
 
-  --md-ok: #16a34a;
-  --md-ok-container: #dcfce7;
-  --md-warn: #d97706;
-  --md-warn-container: #fef3c7;
+  /* Radii & Shadows */
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 18px;
+  --r-xl: 22px;
+  --r-pill: 999px;
 
-  --md-shape-xs: 4px;
-  --md-shape-sm: 6px;
-  --md-shape-md: 8px;
-  --md-shape-lg: 10px;
-  --md-shape-xl: 12px;
-  --md-shape-full: 999px;
+  --shadow-paper: 0 18px 44px rgba(0, 0, 0, 0.45);
+  --shadow-pop: 0 12px 32px rgba(0, 0, 0, 0.55);
 
-  --md-elev-1: 0 1px 2px rgba(15, 23, 42, 0.04);
-  --md-elev-2: 0 2px 6px rgba(15, 23, 42, 0.06);
-  --md-elev-3: 0 8px 24px rgba(15, 23, 42, 0.12);
-
-  --md-ease: cubic-bezier(0.2, 0, 0, 1);
-  --md-dur-short: 120ms;
-  --md-dur-medium: 200ms;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --dur: 150ms;
 }
 
 * {
@@ -63,8 +53,8 @@ body,
 }
 
 body {
-  background: var(--md-background);
-  color: var(--md-on-background);
+  background: var(--bg-canvas);
+  color: var(--ink-primary);
   font-family: "Segoe UI", "Microsoft YaHei UI", system-ui, -apple-system, sans-serif;
   font-size: 13px;
   line-height: 1.45;
@@ -81,9 +71,16 @@ body {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(101, 109, 118, 0.22);
-  border-radius: var(--md-shape-full);
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: var(--r-pill);
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(101, 109, 118, 0.42);
+  background: rgba(255, 255, 255, 0.3);
+}
+
+.paper-scroll::-webkit-scrollbar-thumb {
+  background: rgba(23, 23, 33, 0.18);
+}
+.paper-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(23, 23, 33, 0.35);
 }

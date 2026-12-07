@@ -412,7 +412,7 @@ func main() {
 		Height:           680,
 		MinWidth:         860,
 		MinHeight:        560,
-		BackgroundColour: &options.RGBA{R: 255, G: 255, B: 255, A: 255},
+		BackgroundColour: &options.RGBA{R: 18, G: 18, B: 27, A: 255},
 		AssetServer: &assetserver.Options{
 			Assets:  assets,
 			Handler: mediaHandler(app),
