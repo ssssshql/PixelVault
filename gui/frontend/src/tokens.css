@@ -1,41 +1,67 @@
-/* Editorial Dark Obsidian + Warm Cream Paper + Rose Pink tokens */
+/* Editorial Dark Obsidian (default) & Warm Light theme tokens */
 
-:root {
-  /* Dark obsidian surfaces */
+:root,
+[data-theme="dark"] {
   --bg-canvas: #12121b;
   --bg-elevated: #1b1b28;
   --bg-elevated-hover: #242436;
   --border-dark: rgba(255, 255, 255, 0.09);
 
-  /* Warm cream paper card */
-  --bg-paper: #faf8f3;
-  --bg-paper-muted: #f0ece2;
-  --ink-paper: #171721;
-  --ink-paper-sub: #6b6862;
-  --border-paper: #e6e0d4;
+  /* Left sidebar card harmonizes with dark obsidian */
+  --bg-paper: #1b1b28;
+  --bg-paper-muted: #14141f;
+  --bg-paper-item: #222233;
+  --ink-paper: #f6f4ef;
+  --ink-paper-sub: #9c9ab0;
+  --border-paper: rgba(255, 255, 255, 0.09);
 
-  /* Text on dark */
   --ink-primary: #f6f4ef;
   --ink-secondary: #9c9ab0;
 
-  /* Signature accents */
   --accent-rose: #f2a7c3;
   --accent-rose-hover: #f7bad1;
   --accent-rose-ink: #16151f;
   --accent-gold: #dfb15b;
-  --accent-crimson: #c95d76;
+  --accent-crimson: #e07a9a;
   --accent-ok: #4ade80;
-  --accent-ok-dark: #15803d;
 
-  /* Radii & Shadows */
+  --shadow-paper: 0 10px 28px rgba(0, 0, 0, 0.28);
+  --shadow-pop: 0 12px 32px rgba(0, 0, 0, 0.55);
+}
+
+[data-theme="light"] {
+  --bg-canvas: #f4f2ec;
+  --bg-elevated: #ffffff;
+  --bg-elevated-hover: #f0ede4;
+  --border-dark: #e4dfd3;
+
+  --bg-paper: #ffffff;
+  --bg-paper-muted: #f2efe7;
+  --bg-paper-item: #faf8f3;
+  --ink-paper: #171721;
+  --ink-paper-sub: #6b6862;
+  --border-paper: #e6e0d4;
+
+  --ink-primary: #171721;
+  --ink-secondary: #6b6862;
+
+  --accent-rose: #d96b94;
+  --accent-rose-hover: #c95882;
+  --accent-rose-ink: #ffffff;
+  --accent-gold: #c98a1e;
+  --accent-crimson: #c24b72;
+  --accent-ok: #16a34a;
+
+  --shadow-paper: 0 4px 16px rgba(23, 23, 33, 0.06);
+  --shadow-pop: 0 10px 28px rgba(23, 23, 33, 0.14);
+}
+
+:root {
   --r-sm: 8px;
   --r-md: 12px;
-  --r-lg: 18px;
-  --r-xl: 22px;
+  --r-lg: 16px;
+  --r-xl: 20px;
   --r-pill: 999px;
-
-  --shadow-paper: 0 18px 44px rgba(0, 0, 0, 0.45);
-  --shadow-pop: 0 12px 32px rgba(0, 0, 0, 0.55);
 
   --ease: cubic-bezier(0.2, 0, 0, 1);
   --dur: 150ms;

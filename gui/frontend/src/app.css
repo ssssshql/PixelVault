@@ -183,16 +183,17 @@
 
 /* Left Warm Cream Paper Card (signature element from reference) */
 .paper-card {
-  width: 274px;
+  width: 264px;
   flex-shrink: 0;
   background: var(--bg-paper);
   color: var(--ink-paper);
+  border: 1px solid var(--border-paper);
   border-radius: var(--r-xl);
   box-shadow: var(--shadow-paper);
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  padding: 16px 16px 14px;
+  padding: 16px 14px 14px;
   gap: 12px;
 }
 
@@ -274,7 +275,7 @@
   padding: 10px 12px;
   border-radius: var(--r-md);
   border: 1px solid var(--border-paper);
-  background: #ffffff;
+  background: var(--bg-paper-item);
   cursor: pointer;
   display: flex;
   flex-direction: column;
@@ -283,12 +284,12 @@
 }
 
 .paper-item:hover {
-  border-color: #cfc6b4;
+  border-color: var(--ink-paper-sub);
 }
 
 .paper-item.selected {
-  border-color: var(--ink-paper);
-  box-shadow: 0 2px 8px rgba(23, 23, 33, 0.08);
+  border-color: var(--accent-rose);
+  box-shadow: 0 0 0 1px var(--accent-rose);
 }
 
 .paper-item-top {
@@ -374,6 +375,7 @@
 .canvas {
   flex: 1;
   min-width: 0;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -424,8 +426,10 @@
 
 .canvas-scroll {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
   padding-right: 4px;
+  padding-bottom: 12px;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -876,7 +880,7 @@
   padding: 0 12px;
   border-radius: var(--r-sm);
   border: 1px solid var(--border-paper);
-  background: #ffffff;
+  background: var(--bg-paper-item);
   color: var(--ink-paper);
   font-size: 13px;
   outline: none;
