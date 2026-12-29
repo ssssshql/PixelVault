@@ -940,6 +940,27 @@
   width: auto;
   object-fit: contain;
 }
+.video-tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-right: 8px;
+  white-space: nowrap;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: rgba(255, 255, 255, 0.8);
+}
+.video-tools select {
+  color-scheme: dark;
+  color: #fff;
+  background: #252529;
+  border-color: rgba(255, 255, 255, 0.22);
+  cursor: pointer;
+}
+@media (max-width: 560px) {
+  .video-tools { gap: 5px; margin-right: 0; }
+  .video-tools .video-fallback { display: none; }
+}
 .video-status {
   position: absolute;
   bottom: 76px;

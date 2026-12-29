@@ -9,7 +9,7 @@
       "0409": {
         "identity": {
           "name": "gpix",
-          "version": "1.0.11.0"
+          "version": "1.0.12.0"
         },
         "description": "PixelVault - Google Photos sync",
         "minimum-os": "win7",

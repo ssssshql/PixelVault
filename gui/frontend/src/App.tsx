@@ -133,6 +133,7 @@ export default function App() {
   const [selectedCloudAlbum, setSelectedCloudAlbum] = useState<string>("__all__");
   const [cloudLimit, setCloudLimit] = useState(120);
   const [cloudLightboxIdx, setCloudLightboxIdx] = useState<number | null>(null);
+  const [videoTools, setVideoTools] = useState<HTMLDivElement | null>(null);
   const [cloudBusy, setCloudBusy] = useState(false);
 
   const [compact, setCompact] = useState(false);
@@ -339,6 +340,8 @@ export default function App() {
   useEffect(() => {
     if (lightboxIdx === null && cloudLightboxIdx === null) return;
     const onKey = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLSelectElement) return;
+      if (e.target instanceof HTMLVideoElement && e.key !== "Escape") return;
       if (e.key === "Escape") {
         setLightboxIdx(null);
         setCloudLightboxIdx(null);
@@ -1695,6 +1698,7 @@ export default function App() {
               {activeCloudLightbox.filename}
             </div>
             <div className="lightbox-actions">
+              {activeCloudLightbox.isVideo && <div className="video-tools" ref={setVideoTools} />}
               <button
                 className="icon-btn"
                 disabled={cloudBusy}
@@ -1735,7 +1739,7 @@ export default function App() {
               </button>
             )}
             {activeCloudLightbox.isVideo ? (
-              <CloudVideo key={activeCloudLightbox.mediaKey} item={activeCloudLightbox} lang={lang} />
+              <CloudVideo key={activeCloudLightbox.mediaKey} item={activeCloudLightbox} lang={lang} tools={videoTools} />
             ) : (
               <img
                 src={cloudMediaUrl(activeCloudLightbox.mediaKey, "original")}
