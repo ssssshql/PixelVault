@@ -940,6 +940,19 @@
   width: auto;
   object-fit: contain;
 }
+.video-status {
+  position: absolute;
+  bottom: 76px;
+  max-width: 80%;
+  padding: 8px 14px;
+  border-radius: 12px;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.76);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.video-status button { margin-left: 12px; pointer-events: auto; }
 .lb-nav {
   position: absolute;
   top: 50%;

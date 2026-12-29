@@ -13,7 +13,6 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"strconv"
 	"sync/atomic"
 	"time"
 
@@ -41,6 +40,7 @@ type App struct {
 	svc       *app.Service
 	ctx       context.Context
 	tray      *trayHandle
+	video     videoStream
 	forceQuit atomic.Bool
 }
 
@@ -55,6 +55,9 @@ func NewApp() (*App, error) {
 
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
+	if err := repairAutoStart(); err != nil {
+		log.Printf("Could not update PixelVault startup path: %v", err)
+	}
 	a.svc.StartAutoSync(ctx, wailsSink{ctx: ctx})
 	a.tray = startTray(
 		trayIcon,
@@ -84,6 +87,7 @@ func (a *App) beforeClose(ctx context.Context) bool {
 }
 
 func (a *App) shutdown(_ context.Context) {
+	a.video.close("")
 	if a.tray != nil {
 		a.tray.Close()
 	}
@@ -166,7 +170,10 @@ func safePrefix(t string) string {
 }
 
 // Logout forgets the local identity.
-func (a *App) Logout() error { return a.svc.Logout() }
+func (a *App) Logout() error {
+	a.video.close("")
+	return a.svc.Logout()
+}
 
 // Preview lists what a sync would upload without contacting Google.
 func (a *App) Preview(root string, recursive bool) (app.Preview, error) {
@@ -477,14 +484,6 @@ func mediaHandler(a *App) http.Handler {
 			}
 			w.Header().Set("Cache-Control", "private, max-age=86400")
 			http.ServeFile(w, r, cachedPath)
-		case "/cloud-video":
-			key := r.URL.Query().Get("key")
-			if key == "" {
-				http.Error(w, "missing key", http.StatusBadRequest)
-				return
-			}
-			sz, _ := strconv.ParseInt(r.URL.Query().Get("size"), 10, 64)
-			a.svc.StreamCloudVideo(w, r, key, sz)
 		case "/cloud-hls":
 			key := r.URL.Query().Get("key")
 			if key == "" {

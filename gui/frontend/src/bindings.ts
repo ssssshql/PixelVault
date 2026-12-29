@@ -169,6 +169,9 @@ interface GoApp {
   TrashCloudMedia(mediaKey: string, dedupKey: string): Promise<void>;
   IgnoreLocalPath(path: string, ignored: boolean): Promise<SyncConfig>;
   CloudOriginalURL(mediaKey: string, sizeBytes: number): Promise<string>;
+  OpenVideoStream(mediaKey: string, sizeBytes: number): Promise<string>;
+  CloseVideoStream(url: string): Promise<void>;
+  VideoStreamBytes(url: string): Promise<number>;
   SetDisableTray(disable: boolean): Promise<SyncConfig>;
   SetProxy(proxy: string): Promise<SyncConfig>;
   CacheStats(): Promise<CacheStats>;
@@ -209,10 +212,6 @@ export function mediaUrl(path: string): string {
 
 export function cloudMediaUrl(key: string, kind: "thumbs" | "preview" | "original" = "thumbs"): string {
   return `/cloud-media?key=${encodeURIComponent(key)}&kind=${kind}`;
-}
-
-export function cloudVideoUrl(key: string, sizeBytes = 0): string {
-  return `/cloud-video?key=${encodeURIComponent(key)}&size=${sizeBytes}`;
 }
 
 export function cloudHlsUrl(key: string): string {

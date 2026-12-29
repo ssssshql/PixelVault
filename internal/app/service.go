@@ -283,6 +283,9 @@ func (s *Service) Login(ctx context.Context, oauthToken string) (Status, error) 
 
 // Logout forgets the local identity. It does not revoke anything upstream.
 func (s *Service) Logout() error {
+	s.urlCacheMu.Lock()
+	clear(s.urlCache)
+	s.urlCacheMu.Unlock()
 	s.sessMu.Lock()
 	s.cachedSess = nil
 	s.sessMu.Unlock()
@@ -1259,34 +1262,57 @@ func (s *Service) CloudOriginalURL(ctx context.Context, mediaKey string, sizeByt
 func (s *Service) StreamCloudVideo(w http.ResponseWriter, r *http.Request, mediaKey string, sizeBytes int64) {
 	u, err := s.CloudOriginalURL(r.Context(), mediaKey, sizeBytes)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadGateway)
+		http.Error(w, "video unavailable", http.StatusBadGateway)
 		return
 	}
 	req, err := http.NewRequestWithContext(r.Context(), "GET", u, nil)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		http.Error(w, "invalid video URL", http.StatusBadGateway)
 		return
 	}
+	req.Header.Set("Accept-Encoding", "identity")
 	if rng := r.Header.Get("Range"); rng != "" {
 		req.Header.Set("Range", rng)
 	}
-	resp, err := s.client.DoRaw(req)
+	// The regular RPC client has a two-minute whole-body timeout. Keep its
+	// proxy, TLS and header timeouts, but let the player cancel long streams.
+	s.mu.Lock()
+	base := s.client.HTTP()
+	s.mu.Unlock()
+	client := http.Client{Transport: base.Transport, CheckRedirect: base.CheckRedirect}
+	resp, err := client.Do(req)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadGateway)
+		http.Error(w, "video connection failed", http.StatusBadGateway)
 		return
 	}
 	defer resp.Body.Close()
 
-	for _, h := range []string{"Content-Type", "Content-Length", "Content-Range", "Accept-Ranges"} {
-		if v := resp.Header.Get(h); v != "" {
-			w.Header().Set(h, v)
+	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusPartialContent {
+		if resp.StatusCode == http.StatusForbidden || resp.StatusCode == http.StatusUnauthorized {
+			s.urlCacheMu.Lock()
+			if s.urlCache[mediaKey].url == u {
+				delete(s.urlCache, mediaKey)
+			}
+			s.urlCacheMu.Unlock()
 		}
+		http.Error(w, "video unavailable", http.StatusBadGateway)
+		return
 	}
-	if w.Header().Get("Accept-Ranges") == "" {
+	ct := resp.Header.Get("Content-Type")
+	if !strings.HasPrefix(strings.ToLower(ct), "video/") {
+		ct = "video/mp4"
+	}
+	w.Header().Set("Content-Type", ct)
+	if length := resp.Header.Get("Content-Length"); length != "" {
+		w.Header().Set("Content-Length", length)
+	}
+	// Some originals ignore Range and send a sequential 200 response.
+	// Advertising seek support then makes Chromium restart the same download.
+	if resp.StatusCode == http.StatusPartialContent {
+		w.Header().Set("Content-Range", resp.Header.Get("Content-Range"))
 		w.Header().Set("Accept-Ranges", "bytes")
-	}
-	if w.Header().Get("Content-Type") == "" {
-		w.Header().Set("Content-Type", "video/mp4")
+	} else if req.Header.Get("Range") == "" && resp.Header.Get("Accept-Ranges") == "bytes" {
+		w.Header().Set("Accept-Ranges", "bytes")
 	}
 	w.WriteHeader(resp.StatusCode)
 	_, _ = io.Copy(w, resp.Body)
@@ -1314,14 +1340,21 @@ func allowedHLSURL(raw string) bool {
 // ServeCloudHLS returns a rewritten HLS master playlist whose segment and variant
 // URLs route through /cloud-hls-proxy so playback uses the app's configured proxy.
 func (s *Service) ServeCloudHLS(w http.ResponseWriter, r *http.Request, mediaKey string) {
-	sess, err := s.ensureSession(r.Context())
+	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
+	defer cancel()
+	sess, err := s.ensureSession(ctx)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusUnauthorized)
+		http.Error(w, "session unavailable", http.StatusUnauthorized)
 		return
 	}
-	manifest, err := s.client.FetchStreamManifest(r.Context(), sess, mediaKey)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadGateway)
+	manifest, err := s.client.FetchStreamManifest(ctx, sess, mediaKey)
+	if err != nil || !strings.HasPrefix(strings.TrimSpace(manifest), "#EXTM3U") {
+		var upstream *photos.Error
+		if errors.As(err, &upstream) && upstream.Status == http.StatusNotFound {
+			http.Error(w, "playlist unavailable", http.StatusNotFound)
+			return
+		}
+		http.Error(w, "playlist unavailable", http.StatusBadGateway)
 		return
 	}
 	w.Header().Set("Content-Type", "application/vnd.apple.mpegurl")

@@ -2,6 +2,10 @@ export type Lang = "zh" | "en";
 
 export const MESSAGES = {
   zh: {
+    videoLoading: "正在连接视频…",
+    videoBuffering: "正在缓冲原视频",
+    videoFailed: "无法播放视频，请检查代理连接或视频格式。",
+    videoRetry: "重试",
     brandTag: "相册库",
     albums: "相册",
     syncSettings: "同步与设置",
@@ -113,6 +117,10 @@ export const MESSAGES = {
     updatePill: "更新",
   },
   en: {
+    videoLoading: "Connecting to video…",
+    videoBuffering: "Buffering original video",
+    videoFailed: "Could not play video. Check the proxy connection or video format.",
+    videoRetry: "Retry",
     brandTag: "ARCHIVE",
     albums: "Albums",
     syncSettings: "Sync & Settings",

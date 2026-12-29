@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"syscall"
 	"unsafe"
 
@@ -13,27 +14,67 @@ import (
 	"golang.org/x/sys/windows/registry"
 )
 
-const runRegPath = `Software\Microsoft\Windows\CurrentVersion\Run`
+var runRegPath = `Software\Microsoft\Windows\CurrentVersion\Run`
+
 const runRegName = "PixelVault"
 
-// GetAutoStart checks whether PixelVault is registered to start on Windows login.
-func GetAutoStart() (bool, error) {
+func autoStartCommand(exe string) string {
+	return `"` + exe + `" --minimized`
+}
+
+// Only recognize the quoted command produced by SetAutoStart.
+func autoStartTarget(command string) string {
+	path, ok := strings.CutPrefix(command, `"`)
+	if !ok {
+		return ""
+	}
+	path, ok = strings.CutSuffix(path, `" --minimized`)
+	if !ok || strings.Contains(path, `"`) || !filepath.IsAbs(path) || !strings.EqualFold(filepath.Ext(path), ".exe") {
+		return ""
+	}
+	return path
+}
+
+func registeredAutoStartExe() (string, error) {
 	k, err := registry.OpenKey(registry.CURRENT_USER, runRegPath, registry.QUERY_VALUE)
+	if err == registry.ErrNotExist {
+		return "", nil
+	}
 	if err != nil {
-		if err == registry.ErrNotExist {
-			return false, nil
-		}
-		return false, err
+		return "", err
 	}
 	defer k.Close()
-	val, _, err := k.GetStringValue(runRegName)
-	if err != nil {
-		if err == registry.ErrNotExist {
-			return false, nil
-		}
+	val, typ, err := k.GetStringValue(runRegName)
+	if err == registry.ErrNotExist || err == registry.ErrUnexpectedType {
+		return "", nil
+	}
+	if err != nil || typ != registry.SZ {
+		return "", err
+	}
+	return autoStartTarget(val), nil
+}
+
+// GetAutoStart reports whether this copy is registered for silent login.
+func GetAutoStart() (bool, error) {
+	target, err := registeredAutoStartExe()
+	if err != nil || target == "" {
 		return false, err
 	}
-	return val != "", nil
+	exe, err := os.Executable()
+	return strings.EqualFold(target, exe), err
+}
+
+// Repair a moved portable build. Never probe UNC paths or take over a
+// registration for another copy that still exists.
+func repairAutoStart() error {
+	target, err := registeredAutoStartExe()
+	if err != nil || len(filepath.VolumeName(target)) != 2 {
+		return err
+	}
+	if _, err := os.Stat(target); os.IsNotExist(err) {
+		return SetAutoStart(true)
+	}
+	return nil
 }
 
 // SetAutoStart writes or deletes the HKCU Run entry for PixelVault.
@@ -63,7 +104,7 @@ func SetAutoStart(enabled bool) error {
 		return err
 	}
 	defer k.Close()
-	return k.SetStringValue(runRegName, `"`+exe+`" --minimized`)
+	return k.SetStringValue(runRegName, autoStartCommand(exe))
 }
 
 // ---------- Win32 System Tray (Shell_NotifyIconW) ----------

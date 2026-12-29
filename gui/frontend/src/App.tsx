@@ -1,9 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Hls from "hls.js";
+import CloudVideo from "./CloudVideo";
 import {
-  cloudHlsUrl,
   cloudMediaUrl,
-  cloudVideoUrl,
   errText,
   go,
   isWails,
@@ -155,7 +153,6 @@ export default function App() {
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
   const [snack, setSnack] = useState<Snack | null>(null);
   const snackTimer = useRef<number | undefined>(undefined);
-  const cloudVideoRef = useRef<HTMLVideoElement | null>(null);
   const menuWrapRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -627,53 +624,6 @@ export default function App() {
   const emailInitial = status?.email ? status.email[0].toUpperCase() : "?";
   const activeLightbox = lightboxIdx !== null ? visibleItems[lightboxIdx] : null;
   const activeCloudLightbox = cloudLightboxIdx !== null ? cloudPagedItems[cloudLightboxIdx] : null;
-
-  // Mount HLS adaptive stream for cloud videos and abort all downloads on close/switch.
-  useEffect(() => {
-    const el = cloudVideoRef.current;
-    if (!el || !activeCloudLightbox?.isVideo) return;
-
-    let hls: Hls | null = null;
-    if (Hls.isSupported()) {
-      hls = new Hls({
-        startLevel: -1,
-        capLevelToPlayerSize: false,
-        maxBufferLength: 20,
-        maxMaxBufferLength: 40,
-      });
-      hls.loadSource(cloudHlsUrl(activeCloudLightbox.mediaKey));
-      hls.attachMedia(el);
-      hls.on(Hls.Events.MANIFEST_PARSED, (_evt, data) => {
-        if (hls && data.levels.length > 0) {
-          // Pick the highest resolution level immediately instead of ramping up from 116x256.
-          const topIdx = data.levels.length - 1;
-          hls.currentLevel = topIdx;
-          hls.nextLevel = topIdx;
-        }
-        void el.play().catch(() => {});
-      });
-      hls.on(Hls.Events.ERROR, (_evt, data) => {
-        if (data.fatal) {
-          hls?.destroy();
-          hls = null;
-          el.src = cloudVideoUrl(activeCloudLightbox.mediaKey, activeCloudLightbox.sizeBytes);
-          void el.play().catch(() => {});
-        }
-      });
-    } else {
-      el.src = cloudVideoUrl(activeCloudLightbox.mediaKey, activeCloudLightbox.sizeBytes);
-    }
-
-    return () => {
-      if (hls) {
-        hls.destroy();
-        hls = null;
-      }
-      el.pause();
-      el.removeAttribute("src");
-      el.load();
-    };
-  }, [activeCloudLightbox?.mediaKey, activeCloudLightbox?.isVideo, activeCloudLightbox?.sizeBytes]);
 
   return (
     <div className="shell">
@@ -1785,14 +1735,7 @@ export default function App() {
               </button>
             )}
             {activeCloudLightbox.isVideo ? (
-              <video
-                ref={cloudVideoRef}
-                key={activeCloudLightbox.mediaKey}
-                poster={cloudMediaUrl(activeCloudLightbox.mediaKey, "thumbs")}
-                controls
-                autoPlay
-                playsInline
-              />
+              <CloudVideo key={activeCloudLightbox.mediaKey} item={activeCloudLightbox} lang={lang} />
             ) : (
               <img
                 src={cloudMediaUrl(activeCloudLightbox.mediaKey, "original")}

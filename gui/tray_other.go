@@ -2,7 +2,8 @@
 
 package main
 
-func GetAutoStart() (bool, error)   { return false, nil }
+func repairAutoStart() error          { return nil }
+func GetAutoStart() (bool, error)     { return false, nil }
 func SetAutoStart(enabled bool) error { return nil }
 
 type trayHandle struct{}
